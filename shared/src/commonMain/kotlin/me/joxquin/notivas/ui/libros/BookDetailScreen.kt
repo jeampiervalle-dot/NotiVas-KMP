@@ -20,6 +20,8 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.AccountTree
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CloudUpload
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Edit
@@ -41,6 +43,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
+import me.joxquin.notivas.util.rememberFileSaver
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
@@ -52,6 +57,11 @@ import me.joxquin.notivas.data.model.Note
 import me.joxquin.notivas.shared.resources.Res
 import me.joxquin.notivas.shared.resources.back
 import me.joxquin.notivas.shared.resources.books_backup_cd
+import me.joxquin.notivas.shared.resources.books_export_error
+import me.joxquin.notivas.shared.resources.books_export_json
+import me.joxquin.notivas.shared.resources.books_export_zip
+import me.joxquin.notivas.shared.resources.save
+import me.joxquin.notivas.shared.resources.cancel
 import me.joxquin.notivas.shared.resources.book_notes_cd_create
 import me.joxquin.notivas.shared.resources.book_notes_cd_delete
 import me.joxquin.notivas.shared.resources.book_notes_cd_open_note
@@ -92,6 +102,14 @@ import top.yukonga.miuix.kmp.glass.GlassIconButton
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
+import top.yukonga.miuix.kmp.glass.GlassBottomSheet
+import top.yukonga.miuix.kmp.theme.LocalDismissState
+import top.yukonga.miuix.kmp.window.WindowBottomSheet
+import me.joxquin.notivas.ui.components.miuix.GlassSheetHeaderAction
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.Close1
+import top.yukonga.miuix.kmp.symbol.toImageVector
+import top.yukonga.miuix.kmp.basic.TextButton as MiuixTextButton
 
 /** Pantalla 2 — Notas del libro. Lista, crear, renombrar, borrar; icono para abrir el grafo (pantalla 4). */
 @Composable
@@ -128,6 +146,27 @@ fun BookDetailScreen(
     var deleteTarget by remember { mutableStateOf<Note?>(null) }
     var deleteBook by remember { mutableStateOf(false) }
     var isDeleted by remember { mutableStateOf(false) }
+    var showActions by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val exportJsonLabel = stringResource(Res.string.books_export_json)
+    val exportZipLabel = stringResource(Res.string.books_export_zip)
+    val jsonSaver = rememberFileSaver("application/json")
+    val zipSaver = rememberFileSaver("application/zip")
+    var pendingExport by remember { mutableStateOf<Triple<String, String, ByteArray>?>(null) } // mime, name, bytes
+
+    fun exportJson() {
+        scope.launch {
+            val payload = viewModel.exportBookJson(bookId) ?: return@launch
+            pendingExport = Triple("application/json", payload.first, payload.second)
+        }
+    }
+
+    fun exportZip() {
+        scope.launch {
+            val payload = viewModel.exportBookZip(bookId) ?: return@launch
+            pendingExport = Triple("application/zip", payload.first, payload.second)
+        }
+    }
 
     val title = book?.title ?: stringResource(Res.string.books_title)
     val createLabel = stringResource(Res.string.book_notes_create)
@@ -201,6 +240,38 @@ fun BookDetailScreen(
         )
     }
 
+    BookActionsSheet(
+        show = showActions,
+        themeStyle = themeStyle,
+        backdrop = backdrop,
+        onDismiss = { showActions = false },
+        onExportJson = { showActions = false; exportJson() },
+        onExportZip = { showActions = false; exportZip() },
+        onBackup = { showActions = false; showBackupSheet = true }
+    )
+
+    pendingExport?.let { (mime, name, bytes) ->
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { pendingExport = null },
+            confirmButton = {
+                androidx.compose.material3.TextButton(onClick = {
+                    when (mime) {
+                        "application/zip" -> zipSaver.save(name, bytes)
+                        else -> jsonSaver.save(name, bytes)
+                    }
+                    pendingExport = null
+                }) { Text(stringResource(Res.string.save)) }
+            },
+            dismissButton = {
+                androidx.compose.material3.TextButton(onClick = { pendingExport = null }) {
+                    Text(stringResource(Res.string.cancel))
+                }
+            },
+            title = { Text(if (mime == "application/zip") stringResource(Res.string.books_export_zip) else stringResource(Res.string.books_export_json)) },
+            text = { Text(name) }
+        )
+    }
+
     if (themeStyle == AppThemeStyle.MIUIX) {
         MiuixScaffold(
             popupHost = {},
@@ -225,10 +296,10 @@ fun BookDetailScreen(
                                     tint = MiuixTheme.colorScheme.onSurface
                                 )
                             }
-                            GlassIconButton(onClick = { showBackupSheet = true }, backdrop = backdrop) {
+                            GlassIconButton(onClick = { showActions = true }, backdrop = backdrop) {
                                 MiuixIcon(
-                                    imageVector = Icons.Default.CloudUpload,
-                                    contentDescription = stringResource(Res.string.books_backup_cd),
+                                    imageVector = Icons.Default.MoreVert,
+                                    contentDescription = exportZipLabel,
                                     tint = MiuixTheme.colorScheme.onSurface
                                 )
                             }
@@ -313,10 +384,10 @@ fun BookDetailScreen(
                                 tint = MaterialTheme.colorScheme.onSurface
                             )
                         }
-                        IconButton(onClick = { showBackupSheet = true }) {
+                        IconButton(onClick = { showActions = true }) {
                             Icon(
-                                imageVector = Icons.Default.CloudUpload,
-                                contentDescription = stringResource(Res.string.books_backup_cd),
+                                imageVector = Icons.Default.MoreVert,
+                                contentDescription = exportZipLabel,
                                 tint = MaterialTheme.colorScheme.onSurface
                             )
                         }
@@ -489,6 +560,66 @@ private fun MaterialNoteCard(
             }
             IconButton(onClick = onDelete) {
                 Icon(imageVector = Icons.Default.Delete, contentDescription = deleteLabel, tint = MaterialTheme.colorScheme.error)
+            }
+        }
+    }
+}
+
+@Composable
+private fun BookActionsSheet(
+    show: Boolean,
+    themeStyle: AppThemeStyle,
+    backdrop: top.yukonga.miuix.kmp.blur.LayerBackdrop?,
+    onDismiss: () -> Unit,
+    onExportJson: () -> Unit,
+    onExportZip: () -> Unit,
+    onBackup: () -> Unit
+) {
+    val title = stringResource(Res.string.books_title)
+    val jsonLabel = stringResource(Res.string.books_export_json)
+    val zipLabel = stringResource(Res.string.books_export_zip)
+    val backupLabel = stringResource(Res.string.books_backup_cd)
+    val closeLabel = stringResource(Res.string.back)
+
+    if (themeStyle == AppThemeStyle.MIUIX) {
+        GlassBottomSheet(
+            show = show,
+            onDismissRequest = onDismiss,
+            backdrop = backdrop,
+            progressiveBlur = true,
+            title = title,
+            startAction = {
+                val dismissState = LocalDismissState.current
+                GlassSheetHeaderAction(
+                    onClick = { dismissState?.invoke() ?: onDismiss() },
+                    imageVector = MiuixIcons.Symbol.Close1.toImageVector(),
+                    contentDescription = closeLabel
+                )
+            }
+        ) { sheetPadding ->
+            Column(
+                modifier = Modifier.padding(sheetPadding).fillMaxWidth().padding(bottom = 20.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                MiuixTextButton(text = jsonLabel, onClick = onExportJson, modifier = Modifier.fillMaxWidth())
+                MiuixTextButton(text = zipLabel, onClick = onExportZip, modifier = Modifier.fillMaxWidth())
+                MiuixTextButton(text = backupLabel, onClick = onBackup, modifier = Modifier.fillMaxWidth())
+            }
+        }
+    } else {
+        WindowBottomSheet(
+            show = show,
+            onDismissRequest = onDismiss,
+            backgroundColor = MaterialTheme.colorScheme.surfaceContainerLow
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(bottom = 20.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(text = title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+                androidx.compose.material3.TextButton(onClick = onExportJson, modifier = Modifier.fillMaxWidth()) { Text(jsonLabel) }
+                androidx.compose.material3.TextButton(onClick = onExportZip, modifier = Modifier.fillMaxWidth()) { Text(zipLabel) }
+                androidx.compose.material3.TextButton(onClick = onBackup, modifier = Modifier.fillMaxWidth()) { Text(backupLabel) }
             }
         }
     }

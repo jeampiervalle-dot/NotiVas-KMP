@@ -60,13 +60,17 @@ object BookReadableExport {
             ReadableExportFile(path, buildNoteMarkdown(note, attachmentPaths[note.sourceId]).encodeToByteArray())
         }
 
-        // 4. Índice con la jerarquía.
+        // 4. Índice con la jerarquía y backup JSON restaurable.
         val readme = ReadableExportFile(
             "README.md",
             buildReadme(backup, notePaths).encodeToByteArray()
         )
+        val backupJson = ReadableExportFile(
+            "libro.notivas.json",
+            BookBackupJson.encode(backup).encodeToByteArray()
+        )
 
-        return ZipArchiveWriter.build(listOf(readme) + noteFiles + attachmentFiles)
+        return ZipArchiveWriter.build(listOf(readme, backupJson) + noteFiles + attachmentFiles)
     }
 
     private fun buildNoteMarkdown(note: BackupNote, attachmentPath: String?): String = buildString {

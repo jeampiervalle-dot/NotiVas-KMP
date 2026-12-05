@@ -63,9 +63,15 @@ actual fun rememberDocumentPicker(
     return remember(launcher) {
         DocumentPickerLauncher { allowedExtensions ->
             val mimeTypes = if (!allowedExtensions.isNullOrEmpty()) {
-                allowedExtensions.mapNotNull { ext ->
+                val resolved = allowedExtensions.mapNotNull { ext ->
                     MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext.removePrefix(".").lowercase())
-                }.toTypedArray().takeIf { it.isNotEmpty() } ?: arrayOf("*/*")
+                }.toMutableList()
+                // Permitir archivos guardados con mime genérico (p. ej. .notivas.json)
+                resolved += "application/octet-stream"
+                if (allowedExtensions.any { it.removePrefix(".").lowercase() == "json" }) {
+                    resolved += "text/plain"
+                }
+                resolved.distinct().toTypedArray().ifEmpty { arrayOf("*/*") }
             } else {
                 arrayOf("*/*")
             }

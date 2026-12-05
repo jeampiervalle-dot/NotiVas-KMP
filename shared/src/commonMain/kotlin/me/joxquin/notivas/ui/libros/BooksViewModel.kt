@@ -71,10 +71,6 @@ class BooksViewModel(
         }
     }
 
-    fun clearSelectedNote() {
-        _selectedNote.value = null
-    }
-
     // ---------- Operaciones de libro ----------
 
     fun createBook(title: String, onCreated: (Book) -> Unit = {}) {
@@ -143,15 +139,34 @@ class BooksViewModel(
 
     // ---------- PDF adjunto ----------
 
+    private val _pdfOp = MutableStateFlow(PdfOpState())
+    val pdfOp: StateFlow<PdfOpState> = _pdfOp.asStateFlow()
+
+    fun clearPdfError() {
+        _pdfOp.value = _pdfOp.value.copy(error = null)
+    }
+
     fun attachPdf(noteId: String, pdfBytes: ByteArray, pdfName: String, onDone: (Note?) -> Unit = {}) {
+        if (_pdfOp.value.isAttaching) return
+        if (pdfBytes.size > MAX_PDF_BYTES) {
+            _pdfOp.value = _pdfOp.value.copy(error = PdfOpError.TooLarge)
+            onDone(null)
+            return
+        }
         viewModelScope.launch {
+            _pdfOp.value = PdfOpState(isAttaching = true)
             // Defensivo: adjuntar PDF NUNCA debe cerrar el módulo ni limpiar la nota seleccionada.
             val updated = try {
                 repository.attachPdf(noteId, pdfBytes, pdfName)
             } catch (_: Throwable) {
                 null
             }
-            if (updated != null) _selectedNote.value = updated
+            if (updated != null) {
+                _selectedNote.value = updated
+                _pdfOp.value = PdfOpState()
+            } else {
+                _pdfOp.value = PdfOpState(error = PdfOpError.AttachFailed)
+            }
             onDone(updated)
         }
     }
@@ -327,17 +342,13 @@ class BooksViewModel(
                 }
                 val bytes = drive.downloadFileBytes(fileId)
                 val backup = bytes?.decodeToString()?.let { BookBackupJson.decode(it) }
-                val result = backup?.let { repository.importBook(it) }
-                if (result == null) {
+                val book = backup?.let { repository.importBook(it) }
+                if (book == null) {
                     _driveBackup.value = _driveBackup.value.copy(phase = DriveBackupPhase.Failed)
                 } else {
                     _driveBackup.value = _driveBackup.value.copy(
-                        phase = if (result.missingAttachments > 0) {
-                            DriveBackupPhase.RestoredPartial
-                        } else {
-                            DriveBackupPhase.Restored
-                        },
-                        restoredBookTitle = result.book.title
+                        phase = DriveBackupPhase.Restored,
+                        restoredBookTitle = book.title
                     )
                 }
             } catch (e: CancellationException) {
@@ -345,6 +356,64 @@ class BooksViewModel(
             } catch (_: Throwable) {
                 _driveBackup.value = _driveBackup.value.copy(phase = DriveBackupPhase.Failed)
             }
+        }
+    }
+
+    // ---------- Exportar / importar archivo local ----------
+
+    private val _fileTransfer = MutableStateFlow(FileTransferState())
+    val fileTransfer: StateFlow<FileTransferState> = _fileTransfer.asStateFlow()
+
+    fun clearFileTransfer() { _fileTransfer.value = FileTransferState() }
+
+    suspend fun exportBookJson(bookId: String): Pair<String, ByteArray>? {
+        val backup = repository.exportBook(bookId) ?: return null
+        val name = "${safeBookTitle(backup.bookTitle)}-${backupIdSuffix(bookId)}${BookBackup.FILE_SUFFIX}"
+        return name to BookBackupJson.encode(backup).encodeToByteArray()
+    }
+
+    suspend fun exportBookZip(bookId: String): Pair<String, ByteArray>? {
+        val backup = repository.exportBook(bookId) ?: return null
+        val name = "${safeBookTitle(backup.bookTitle)}-${backupIdSuffix(bookId)}.zip"
+        val bytes = BookReadableExport.build(backup)
+        return name to bytes
+    }
+
+    fun importBookFromJsonText(text: String) {
+        if (_fileTransfer.value.phase == FileTransferPhase.Working) return
+        viewModelScope.launch {
+            _fileTransfer.value = FileTransferState(phase = FileTransferPhase.Working)
+            val result = runCatching {
+                val clean = text.removePrefix("﻿").trim()
+                require(clean.isNotBlank()) { "empty" }
+                val backup = BookBackupJson.decode(clean) ?: error("invalid")
+                repository.importBook(backup) ?: error("import")
+            }
+            _fileTransfer.value = result.fold(
+                onSuccess = { FileTransferState(phase = FileTransferPhase.Success, bookTitle = it.title) },
+                onFailure = { FileTransferState(phase = FileTransferPhase.Error) }
+            )
+        }
+    }
+
+    fun importBookFromZipBytes(bytes: ByteArray, fallbackName: String) {
+        if (_fileTransfer.value.phase == FileTransferPhase.Working) return
+        viewModelScope.launch {
+            _fileTransfer.value = FileTransferState(phase = FileTransferPhase.Working)
+            val result = runCatching {
+                val files = me.joxquin.notivas.domain.books.ZipArchiveReader.read(bytes)
+                val backupEntry = files.firstOrNull { it.path.endsWith(BookBackup.FILE_SUFFIX) || it.path == "libro.notivas.json" }
+                val backup = if (backupEntry != null) {
+                    BookBackupJson.decode(backupEntry.bytes.decodeToString()) ?: error("invalid")
+                } else {
+                    buildBackupFromLooseZip(files, fallbackName)
+                }
+                repository.importBook(backup) ?: error("import")
+            }
+            _fileTransfer.value = result.fold(
+                onSuccess = { FileTransferState(phase = FileTransferPhase.Success, bookTitle = it.title) },
+                onFailure = { FileTransferState(phase = FileTransferPhase.Error) }
+            )
         }
     }
 
@@ -393,7 +462,6 @@ enum class DriveBackupPhase {
     Uploaded,
     UploadedPartial,
     Restored,
-    RestoredPartial,
     NotConnected,
     Failed
 }
@@ -415,3 +483,89 @@ data class DriveBackupState(
 
 /** Resultado interno de subir el JSON y el ZIP legible. */
 private enum class BackupOutcome { Full, Partial, Failed }
+
+data class PdfOpState(
+    val isAttaching: Boolean = false,
+    val error: PdfOpError? = null
+)
+
+enum class PdfOpError { AttachFailed, TooLarge }
+
+private const val MAX_PDF_BYTES: Int = 25 * 1024 * 1024
+
+data class FileTransferState(
+    val phase: FileTransferPhase = FileTransferPhase.Idle,
+    val bookTitle: String? = null
+)
+
+enum class FileTransferPhase { Idle, Working, Success, Error }
+
+private fun buildBackupFromLooseZip(files: List<me.joxquin.notivas.domain.books.ReadableExportFile>, fallbackName: String): BookBackup {
+    val title = fallbackName.removeSuffix(".zip").removeSuffix(".ZIP").ifBlank { "Libro importado" }
+    val notes = mutableListOf<me.joxquin.notivas.domain.books.BackupNote>()
+    val folderIds = linkedMapOf<String, String>()
+
+    fun folderId(path: String): String = folderIds.getOrPut(path) {
+        "folder:${folderIds.size + 1}:${path.lowercase()}"
+    }
+
+    val textFiles = files.filter { it.path.endsWith(".md", true) || it.path.endsWith(".txt", true) }
+    for (file in textFiles) {
+        val normalized = file.path.replace('\\', '/')
+        val parts = normalized.split('/').filter { it.isNotBlank() }
+        if (parts.isEmpty()) continue
+        val fileName = parts.last()
+        if (fileName.equals("README.md", true)) continue
+        val parentPath = parts.dropLast(1).joinToString("/")
+        val parentSourceId = if (parentPath.isBlank()) null else folderId(parentPath)
+        if (parentSourceId != null && notes.none { it.sourceId == parentSourceId }) {
+            notes += me.joxquin.notivas.domain.books.BackupNote(
+                sourceId = parentSourceId,
+                title = parts.dropLast(1).last().ifBlank { "Carpeta" },
+                content = ""
+            )
+        }
+        val noteTitle = fileName.substringBeforeLast('.').ifBlank { fileName }
+        notes += me.joxquin.notivas.domain.books.BackupNote(
+            sourceId = "note:${normalized.lowercase()}",
+            title = noteTitle,
+            content = runCatching { file.bytes.decodeToString() }.getOrDefault(""),
+            parentSourceId = parentSourceId
+        )
+    }
+
+    val pdfFiles = files.filter { it.path.endsWith(".pdf", true) }
+    for (file in pdfFiles) {
+        val normalized = file.path.replace('\\', '/')
+        val parts = normalized.split('/').filter { it.isNotBlank() }
+        val fileName = parts.lastOrNull() ?: continue
+        val base = fileName.substringBeforeLast('.')
+        val target = notes.firstOrNull { it.title.equals(base, true) && it.pdfBase64 == null }
+        val encoded = kotlin.io.encoding.Base64.Default.encode(file.bytes)
+        if (target != null) {
+            val idx = notes.indexOf(target)
+            notes[idx] = target.copy(pdfName = fileName, pdfBase64 = encoded)
+        } else {
+            val parentPath = parts.dropLast(1).joinToString("/")
+            val parentSourceId = if (parentPath.isBlank()) null else folderId(parentPath)
+            if (parentSourceId != null && notes.none { it.sourceId == parentSourceId }) {
+                notes += me.joxquin.notivas.domain.books.BackupNote(
+                    sourceId = parentSourceId,
+                    title = parts.dropLast(1).last().ifBlank { "Carpeta" },
+                    content = ""
+                )
+            }
+            notes += me.joxquin.notivas.domain.books.BackupNote(
+                sourceId = "pdf:${normalized.lowercase()}",
+                title = "Adjunto: $base",
+                content = "",
+                parentSourceId = parentSourceId,
+                pdfName = fileName,
+                pdfBase64 = encoded
+            )
+        }
+    }
+
+    if (notes.isEmpty()) error("empty zip")
+    return BookBackup(bookTitle = title, notes = notes)
+}

@@ -2,8 +2,15 @@ package me.joxquin.notivas.data.repository
 
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlin.io.encoding.Base64
 import kotlin.io.encoding.ExperimentalEncodingApi
 import kotlin.uuid.Uuid
@@ -28,15 +35,21 @@ import me.joxquin.notivas.util.DateTimeUtil
  * Borrar un libro borra en cascada sus notas y sus PDFs copiados; borrar una nota borra su PDF copiado.
  * Los enlaces del grafo NO se persisten; se derivan en tiempo de ejecución.
  */
+@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
 class BooksRepository(
     private val bookDao: BookDao,
     private val noteDao: NoteDao
 ) {
+    private val changes = MutableSharedFlow<Unit>(extraBufferCapacity = 64)
+    private suspend fun notifyChanged() { changes.emit(Unit) }
 
     // ---------- Libros ----------
 
     fun observeBooks(): Flow<List<Book>> =
-        bookDao.observeAll().map { list -> list.map { it.toDomain() } }
+        merge(
+            bookDao.observeAll(),
+            changes.onStart { emit(Unit) }.flatMapLatest { flow { emit(bookDao.observeAll().first()) } }
+        ).map { list -> list.map { it.toDomain() } }.distinctUntilChanged()
 
     suspend fun getBook(id: String): Book? = bookDao.getById(id)?.toDomain()
 
@@ -47,6 +60,7 @@ class BooksRepository(
             createdAt = DateTimeUtil.nowEpochMillis()
         )
         bookDao.upsert(BookEntity.fromDomain(book))
+        notifyChanged()
         return book
     }
 
@@ -54,6 +68,7 @@ class BooksRepository(
         val existing = bookDao.getById(id) ?: return null
         val updated = existing.toDomain().copy(title = title.trim())
         bookDao.upsert(BookEntity.fromDomain(updated))
+        notifyChanged()
         return updated
     }
 
@@ -63,12 +78,16 @@ class BooksRepository(
         notes.forEach { note -> deletePdfFile(note.pdfPath) }
         noteDao.deleteByBook(id)
         bookDao.deleteById(id)
+        notifyChanged()
     }
 
     // ---------- Notas ----------
 
     fun observeNotes(bookId: String): Flow<List<Note>> =
-        noteDao.observeByBook(bookId).map { list -> list.map { it.toDomain() } }
+        merge(
+            noteDao.observeByBook(bookId),
+            changes.onStart { emit(Unit) }.flatMapLatest { flow { emit(noteDao.observeByBook(bookId).first()) } }
+        ).map { list -> list.map { it.toDomain() } }.distinctUntilChanged()
 
     suspend fun getNotes(bookId: String): List<Note> =
         noteDao.getByBook(bookId).map { it.toDomain() }
@@ -86,6 +105,7 @@ class BooksRepository(
             updatedAt = DateTimeUtil.nowEpochMillis()
         )
         noteDao.upsert(NoteEntity.fromDomain(note))
+        notifyChanged()
         return note
     }
 
@@ -98,6 +118,7 @@ class BooksRepository(
             updatedAt = DateTimeUtil.nowEpochMillis()
         )
         noteDao.upsert(NoteEntity.fromDomain(updated))
+        notifyChanged()
         return updated
     }
 
@@ -108,6 +129,7 @@ class BooksRepository(
             updatedAt = DateTimeUtil.nowEpochMillis()
         )
         noteDao.upsert(NoteEntity.fromDomain(updated))
+        notifyChanged()
         return updated
     }
 
@@ -117,6 +139,7 @@ class BooksRepository(
         noteDao.clearParentOfChildren(id)
         deletePdfFile(existing.pdfPath)
         noteDao.deleteById(id)
+        notifyChanged()
     }
 
 
@@ -137,6 +160,7 @@ class BooksRepository(
             updatedAt = DateTimeUtil.nowEpochMillis()
         )
         noteDao.upsert(NoteEntity.fromDomain(updated))
+        notifyChanged()
         return updated
     }
 
@@ -154,6 +178,7 @@ class BooksRepository(
             updatedAt = DateTimeUtil.nowEpochMillis()
         )
         noteDao.upsert(NoteEntity.fromDomain(updated))
+        notifyChanged()
         return updated
     }
 
@@ -167,6 +192,7 @@ class BooksRepository(
             updatedAt = DateTimeUtil.nowEpochMillis()
         )
         noteDao.upsert(NoteEntity.fromDomain(updated))
+        notifyChanged()
         return updated
     }
 
@@ -205,10 +231,9 @@ class BooksRepository(
     /**
      * Importa un [BookBackup] como un libro NUEVO (ids nuevos) y remapea la jerarquía.
      * Si algo falla, borra el libro a medias y devuelve null.
-     * [BookImportResult.missingAttachments] cuenta los PDFs que no se pudieron decodificar o escribir.
      */
     @OptIn(ExperimentalEncodingApi::class)
-    suspend fun importBook(backup: BookBackup): BookImportResult? = withContext(AppDispatchers.IO) {
+    suspend fun importBook(backup: BookBackup): Book? = withContext(AppDispatchers.IO) {
         val title = backup.bookTitle.trim().ifBlank { return@withContext null }
         val book = Book(
             id = newId(),
@@ -272,7 +297,8 @@ class BooksRepository(
                 )
                 noteDao.upsert(NoteEntity.fromDomain(note))
             }
-            BookImportResult(book = book, missingAttachments = 0)
+            notifyChanged()
+            book
         } catch (e: CancellationException) {
             try { deleteBook(book.id) } catch (_: Throwable) { /* best-effort */ }
             throw e
@@ -292,7 +318,7 @@ class BooksRepository(
 
     private fun pdfFilePath(noteId: String): String = pdfDirectory() + "/" + noteId + ".pdf"
 
-    private fun deletePdfFile(path: String?) {
+    private suspend fun deletePdfFile(path: String?) {
         if (path.isNullOrBlank()) return
         try {
             PlatformFileSystem.deleteFile(path)
@@ -301,9 +327,3 @@ class BooksRepository(
         }
     }
 }
-
-/** Resultado de importar un respaldo. */
-data class BookImportResult(
-    val book: Book,
-    val missingAttachments: Int
-)
