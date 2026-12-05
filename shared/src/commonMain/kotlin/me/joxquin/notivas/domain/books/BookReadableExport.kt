@@ -77,7 +77,7 @@ object BookReadableExport {
         }
         if (attachmentPath != null) {
             val name = attachmentPath.substringAfterLast('/')
-            append('[').append(name).append("](<../").append(attachmentPath).append(">)\n")
+            append('[').append(name).append("](<../").append(encodeLinkPath(attachmentPath)).append(">)\n")
         }
     }
 
@@ -93,7 +93,7 @@ object BookReadableExport {
         fun link(note: BackupNote): String {
             val path = notePaths[note.sourceId] ?: return note.title
             val text = note.title.replace("[", "\\[").replace("]", "\\]")
-            return "[$text](<$path>)"
+            return "[$text](<${encodeLinkPath(path)}>)"
         }
 
         fun render(note: BackupNote, depth: Int) {
@@ -133,6 +133,29 @@ object BookReadableExport {
         }
     }
 
+    /**
+     * Codifica el destino de un enlace Markdown. `#` y `?` se interpretarían como fragmento o
+     * query, así que se escapan junto con `%` para que el lector abra el archivo real.
+     */
+    private fun encodeLinkPath(path: String): String = buildString(path.length + 8) {
+        for (ch in path) {
+            when (ch) {
+                '%' -> append("%25")
+                '#' -> append("%23")
+                '?' -> append("%3F")
+                '<' -> append("%3C")
+                '>' -> append("%3E")
+                '\n', '\r' -> append(' ')
+                else -> append(ch)
+            }
+        }
+    }
+
+    /** Nombres que Windows reserva para dispositivos; no se pueden extraer tal cual. */
+    private val WINDOWS_RESERVED_NAMES: Set<String> =
+        setOf("CON", "PRN", "AUX", "NUL") +
+            (1..9).flatMap { listOf("COM$it", "LPT$it") }
+
     /** Nombre seguro para Windows, macOS y Linux (sin separadores ni caracteres reservados). */
     private fun sanitizeFileName(raw: String): String {
         var cleaned = raw.trim().map { ch ->
@@ -149,7 +172,12 @@ object BookReadableExport {
             cleaned = cleaned.replace("..", ".")
         }
         cleaned = cleaned.trimEnd('.').trim()
-        return cleaned.ifBlank { "sin-titulo" }.take(80)
+        if (cleaned.isBlank()) return "sin-titulo"
+        // `AUX.md` sigue siendo un nombre reservado en Windows: se antepone un guion bajo.
+        if (cleaned.substringBefore('.').trim().uppercase() in WINDOWS_RESERVED_NAMES) {
+            cleaned = "_$cleaned"
+        }
+        return cleaned.take(80)
     }
 }
 

@@ -336,8 +336,16 @@ private fun BookGraphCanvas(
 
                             val startPos = down.position
                             var pastSlop = false
+                            var cancelledByMultiTouch = false
                             while (true) {
                                 val event = awaitPointerEvent()
+                                val pressed = event.changes.filter { it.pressed }
+                                if (pressed.size > 1) {
+                                    // Un pellizco sobre un nodo no debe abrir la nota.
+                                    cancelledByMultiTouch = true
+                                    event.changes.forEach { it.consume() }
+                                    break
+                                }
                                 val change = event.changes.firstOrNull { it.id == down.id } ?: break
                                 if (!change.pressed) break
                                 if (!pastSlop &&
@@ -356,7 +364,15 @@ private fun BookGraphCanvas(
                             }
                             simulation.release(hitId)
 
-                            if (!pastSlop) {
+                            if (cancelledByMultiTouch) {
+                                // Consumir hasta levantar los dedos para no disparar un tap al soltar.
+                                while (true) {
+                                    val event = awaitPointerEvent()
+                                    val stillPressed = event.changes.filter { it.pressed }
+                                    event.changes.forEach { if (it.pressed) it.consume() }
+                                    if (stillPressed.isEmpty()) break
+                                }
+                            } else if (!pastSlop) {
                                 // fue un tap: resaltar y abrir la nota
                                 highlighted = hitId
                                 val noteId = node?.noteIdOf(graph)

@@ -98,6 +98,36 @@ class BookReadableExportTest {
         assertTrue(entries.containsKey("Notas/Programación y ñandú.md"))
     }
 
+    @Test
+    fun markdownLinksEncodeHashAndReservedWindowsNamesAreSafe() {
+        val backup = BookBackup(
+            bookTitle = "Libro",
+            notes = listOf(
+                BackupNote(sourceId = "a", title = "Tema #1", content = "x"),
+                BackupNote(
+                    sourceId = "b",
+                    title = "AUX",
+                    content = "ver",
+                    pdfName = "CON.pdf",
+                    pdfBase64 = "JVBERi0xLjQK"
+                )
+            )
+        )
+
+        val entries = unzip(BookReadableExport.build(backup))
+
+        val readme = entries.getValue("README.md").decodeToString()
+        assertTrue(readme.contains("Notas/Tema %231.md"))
+        assertFalse(readme.contains("Notas/Tema #1.md"))
+
+        assertTrue(entries.containsKey("Notas/Tema #1.md"))
+        assertTrue(entries.keys.any { it == "Notas/_AUX.md" || it.startsWith("Notas/_AUX") })
+
+        val aux = entries.entries.first { it.key.startsWith("Notas/_AUX") }.value.decodeToString()
+        assertTrue(aux.contains("../adjuntos/"))
+        assertFalse(aux.contains("CON.pdf](<../adjuntos/01 - CON.pdf>)"))
+    }
+
     private fun unzip(bytes: ByteArray): Map<String, ByteArray> {
         val out = LinkedHashMap<String, ByteArray>()
         ZipInputStream(ByteArrayInputStream(bytes)).use { zip ->
