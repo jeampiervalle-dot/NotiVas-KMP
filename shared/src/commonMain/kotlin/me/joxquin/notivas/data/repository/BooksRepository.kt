@@ -239,7 +239,6 @@ class BooksRepository(
                 return true
             }
             // 2. Insertar notas.
-            var missingAttachments = 0
             for (n in backup.notes) {
                 val newNoteId = idMap[n.sourceId] ?: continue
                 val parentId = n.parentSourceId
@@ -252,12 +251,14 @@ class BooksRepository(
                 if (!base64.isNullOrBlank() && !n.pdfName.isNullOrBlank()) {
                     val bytes = try { Base64.Default.decode(base64) } catch (_: Throwable) { null }
                     val target = pdfFilePath(newNoteId)
-                    if (bytes != null && bytes.isNotEmpty() && PlatformFileSystem.writeBytes(target, bytes)) {
-                        pdfPath = target
-                        pdfName = n.pdfName
-                    } else {
-                        missingAttachments++
+                    val wrote = bytes != null && bytes.isNotEmpty() && PlatformFileSystem.writeBytes(target, bytes)
+                    if (!wrote) {
+                        // No dejar un libro incompleto: limpiar PDFs/notas ya insertados.
+                        try { deleteBook(book.id) } catch (_: Throwable) { /* best-effort */ }
+                        return@withContext null
                     }
+                    pdfPath = target
+                    pdfName = n.pdfName
                 }
                 val note = Note(
                     id = newNoteId,
@@ -271,7 +272,7 @@ class BooksRepository(
                 )
                 noteDao.upsert(NoteEntity.fromDomain(note))
             }
-            BookImportResult(book = book, missingAttachments = missingAttachments)
+            BookImportResult(book = book, missingAttachments = 0)
         } catch (e: CancellationException) {
             try { deleteBook(book.id) } catch (_: Throwable) { /* best-effort */ }
             throw e
