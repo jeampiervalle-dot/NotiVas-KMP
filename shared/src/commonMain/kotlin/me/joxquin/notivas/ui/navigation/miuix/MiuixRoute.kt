@@ -72,4 +72,18 @@ sealed interface MiuixRoute : NavKey {
 
     @Serializable
     data object SettingsLicenses : MiuixRoute
+
+    // ---------- Libros + notas (Obsidian-like) ----------
+
+    @Serializable
+    data object Books : MiuixRoute
+
+    @Serializable
+    data class BookDetail(val bookId: String) : MiuixRoute
+
+    @Serializable
+    data class NoteDetail(val noteId: String) : MiuixRoute
+
+    @Serializable
+    data class BookGraph(val bookId: String) : MiuixRoute
 }

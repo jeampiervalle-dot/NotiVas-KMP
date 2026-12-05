@@ -40,6 +40,11 @@ data class CreateGoogleDriveFileRequest(
     @SerialName("parents") val parents: List<String>? = null
 )
 
+@Serializable
+data class UpdateGoogleDriveFileRequest(
+    @SerialName("name") val name: String
+)
+
 /**
  * Servicio API para Google Drive v3 compatible con Kotlin Multiplatform.
  * Permite buscar/crear carpetas jerárquicas (NotiVas / [Curso]), clonar archivos de plantilla DOCX
@@ -59,6 +64,12 @@ class GoogleDriveApiService(
         const val MIME_TYPE_GSHEET = "application/vnd.google-apps.spreadsheet"
         const val MIME_TYPE_DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
         const val MIME_TYPE_XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        const val MIME_TYPE_JSON = "application/json"
+        const val MIME_TYPE_ZIP = "application/zip"
+
+        /** Carpeta raíz de respaldos y su subcarpeta de libros. */
+        const val BACKUP_ROOT_FOLDER = "NotiVas"
+        const val BACKUP_BOOKS_FOLDER = "Libros"
     }
 
     private fun apiUrl(endpoint: String): String = resolveApiUrl(endpoint)
@@ -68,6 +79,11 @@ class GoogleDriveApiService(
             val currentToken = token ?: preferencesManager?.getGoogleDriveAccessToken()
             if (!currentToken.isNullOrBlank()) return currentToken
         }
+
+        // Si el usuario desvinculó Drive, no se reautentica en silencio con la cuenta cacheada
+        // del dispositivo: eso restauraría el enlace que acaba de quitar.
+        val preferences = preferencesManager
+        if (preferences != null && !preferences.isGoogleDriveConnected()) return null
 
         // 1. Intentar con tokenRefresher de plataforma (Android GoogleSignIn / SecureTokenVault)
         val refreshedPlatform = tokenRefresher?.invoke()
@@ -603,4 +619,228 @@ class GoogleDriveApiService(
         }
         return null
     }
+
+    // ---------- Respaldo de libros (JSON binario, sin conversión) ----------
+
+    /** Sube bytes crudos a Drive sin convertirlos a formato nativo de Google. */
+    suspend fun uploadFile(
+        fileName: String,
+        parentFolderId: String,
+        fileBytes: ByteArray,
+        mimeType: String = MIME_TYPE_JSON,
+        accessToken: String? = null
+    ): GoogleDriveFile? = uploadAndConvertFile(
+        fileName = fileName,
+        parentFolderId = parentFolderId,
+        fileBytes = fileBytes,
+        targetMimeType = mimeType,
+        sourceMimeType = mimeType,
+        accessToken = accessToken
+    )
+
+    /** Reemplaza el contenido de un archivo existente (PATCH uploadType=media). */
+    suspend fun updateFileContent(
+        fileId: String,
+        fileBytes: ByteArray,
+        mimeType: String = MIME_TYPE_JSON,
+        accessToken: String? = null
+    ): Boolean {
+        var token = getValidAccessToken(accessToken) ?: return false
+        for (attempt in 1..2) {
+            try {
+                val response = httpClient.patch(apiUrl("$DRIVE_UPLOAD_API/$fileId")) {
+                    header(HttpHeaders.Authorization, "Bearer $token")
+                    parameter("uploadType", "media")
+                    parameter("fields", "id, name, mimeType, modifiedTime")
+                    setBody(io.ktor.http.content.ByteArrayContent(fileBytes, ContentType.parse(mimeType)))
+                }
+                val status = response.status.value
+                if (status in 200..299) return true
+                if (status == 401 && attempt == 1) {
+                    token = getValidAccessToken(null, forceRefresh = true) ?: return false
+                    continue
+                }
+                println("GoogleDriveApiService: updateFileContent error HTTP $status")
+                return false
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                e.printStackTrace()
+                return false
+            }
+        }
+        return false
+    }
+
+    /** Renombra un archivo existente sin tocar su contenido. */
+    suspend fun renameFile(
+        fileId: String,
+        newName: String,
+        accessToken: String? = null
+    ): Boolean {
+        var token = getValidAccessToken(accessToken) ?: return false
+        for (attempt in 1..2) {
+            try {
+                val response = httpClient.patch(apiUrl("$DRIVE_FILES_API/$fileId")) {
+                    header(HttpHeaders.Authorization, "Bearer $token")
+                    contentType(ContentType.Application.Json)
+                    parameter("fields", "id, name")
+                    setBody(UpdateGoogleDriveFileRequest(newName))
+                }
+                val status = response.status.value
+                if (status in 200..299) return true
+                if (status == 401 && attempt == 1) {
+                    token = getValidAccessToken(null, forceRefresh = true) ?: return false
+                    continue
+                }
+                println("GoogleDriveApiService: renameFile error HTTP $status")
+                return false
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                e.printStackTrace()
+                return false
+            }
+        }
+        return false
+    }
+
+    /** Busca un archivo por nombre exacto dentro de una carpeta. */
+    suspend fun findFileByName(
+        fileName: String,
+        parentId: String,
+        accessToken: String? = null
+    ): GoogleDriveFile? {
+        var token = getValidAccessToken(accessToken) ?: return null
+        val query = "name = '${escapeDriveQuery(fileName)}' and '$parentId' in parents and trashed = false"
+        for (attempt in 1..2) {
+            try {
+                val response = httpClient.get(apiUrl(DRIVE_FILES_API)) {
+                    header(HttpHeaders.Authorization, "Bearer $token")
+                    parameter("q", query)
+                    parameter("fields", "files(id, name, mimeType, webViewLink, modifiedTime)")
+                    parameter("pageSize", 1)
+                }
+                if (response.status.value in 200..299) {
+                    val list: GoogleDriveFileListResponse = response.body()
+                    return list.files.firstOrNull { it.id.isNotBlank() }
+                }
+                if (response.status.value == 401 && attempt == 1) {
+                    token = getValidAccessToken(null, forceRefresh = true) ?: return null
+                    continue
+                }
+                return null
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                e.printStackTrace()
+                return null
+            }
+        }
+        return null
+    }
+
+    /** Lista archivos de una carpeta, opcionalmente filtrando por sufijo en el nombre. */
+    suspend fun listFiles(
+        parentId: String,
+        nameSuffix: String? = null,
+        accessToken: String? = null
+    ): List<GoogleDriveFile> {
+        var token = getValidAccessToken(accessToken) ?: return emptyList()
+        // Drive solo soporta `name contains` como prefijo, así que el sufijo se filtra en local.
+        val query = filesInFolderQuery(parentId)
+        val out = mutableListOf<GoogleDriveFile>()
+        var pageToken: String? = null
+        var page = 0
+        while (page < 20) {
+            page++
+            try {
+                val response = httpClient.get(apiUrl(DRIVE_FILES_API)) {
+                    header(HttpHeaders.Authorization, "Bearer $token")
+                    parameter("q", query)
+                    parameter("fields", "nextPageToken, files(id, name, mimeType, webViewLink, modifiedTime)")
+                    parameter("pageSize", 100)
+                    parameter("orderBy", "modifiedTime desc")
+                    if (pageToken != null) parameter("pageToken", pageToken)
+                }
+                if (response.status.value == 401 && page == 1) {
+                    token = getValidAccessToken(null, forceRefresh = true) ?: return out
+                    page = 0
+                    continue
+                }
+                if (response.status.value !in 200..299) return filterBySuffix(out, nameSuffix)
+                val body: GoogleDriveFileListResponse = response.body()
+                out += body.files.filter { it.id.isNotBlank() }
+                pageToken = body.nextPageToken
+                if (pageToken.isNullOrBlank()) break
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                e.printStackTrace()
+                return filterBySuffix(out, nameSuffix)
+            }
+        }
+        return filterBySuffix(out, nameSuffix)
+    }
+
+    /** Descarga los bytes crudos de un archivo de Drive. */
+    suspend fun downloadFileBytes(fileId: String, accessToken: String? = null): ByteArray? {
+        var token = getValidAccessToken(accessToken) ?: return null
+        for (attempt in 1..2) {
+            try {
+                val response = httpClient.get(apiUrl("$DRIVE_FILES_API/$fileId")) {
+                    header(HttpHeaders.Authorization, "Bearer $token")
+                    parameter("alt", "media")
+                    parameter("supportsAllDrives", true)
+                }
+                val status = response.status.value
+                if (status in 200..299) {
+                    val bytes = response.body<ByteArray>()
+                    return bytes.takeIf { it.isNotEmpty() }
+                }
+                if (status == 401 && attempt == 1) {
+                    token = getValidAccessToken(null, forceRefresh = true) ?: return null
+                    continue
+                }
+                return null
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                e.printStackTrace()
+                return null
+            }
+        }
+        return null
+    }
+
+    /** Carpeta NotiVas/Libros si existe (para listar respaldos), sin crearla. */
+    suspend fun findBackupFolder(accessToken: String? = null): GoogleDriveFile? {
+        val root = findFolder(BACKUP_ROOT_FOLDER, null, accessToken) ?: return null
+        return findFolder(BACKUP_BOOKS_FOLDER, root.id, accessToken)
+    }
+
+    /** Carpeta NotiVas/Libros, creándola si hace falta (para subir respaldos). */
+    suspend fun getOrCreateBackupFolder(accessToken: String? = null): GoogleDriveFile? {
+        val root = findFolder(BACKUP_ROOT_FOLDER, null, accessToken)
+            ?: createFolder(BACKUP_ROOT_FOLDER, null, accessToken)
+            ?: return null
+        return findFolder(BACKUP_BOOKS_FOLDER, root.id, accessToken)
+            ?: createFolder(BACKUP_BOOKS_FOLDER, root.id, accessToken)
+    }
+
+    private fun escapeDriveQuery(value: String): String =
+        value.replace("\\", "\\\\").replace("'", "\\'")
 }
+
+/** Query de Drive para todo el contenido de una carpeta. */
+internal fun filesInFolderQuery(parentId: String): String {
+    val escaped = parentId.replace("\\", "\\\\").replace("'", "\\'")
+    return "'$escaped' in parents and trashed = false"
+}
+
+/**
+ * Filtra por sufijo de nombre en local. Drive no tiene operador de sufijo: `name contains`
+ * solo coincide con el principio del nombre, así que se pagina la carpeta completa.
+ */
+internal fun filterBySuffix(files: List<GoogleDriveFile>, nameSuffix: String?): List<GoogleDriveFile> =
+    if (nameSuffix.isNullOrBlank()) files else files.filter { it.name.endsWith(nameSuffix) }

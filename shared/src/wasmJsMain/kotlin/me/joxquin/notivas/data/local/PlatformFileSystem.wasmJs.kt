@@ -28,4 +28,9 @@ actual object PlatformFileSystem {
             false
         }
     }
+
+    actual fun readBytes(filePath: String): ByteArray? = null
+
+    // wasmJs no tiene almacenamiento binario en disco; pendiente (Fase PDF no soportada aqui).
+    actual fun writeBytes(filePath: String, content: ByteArray): Boolean = false
 }

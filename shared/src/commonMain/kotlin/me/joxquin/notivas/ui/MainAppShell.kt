@@ -129,6 +129,12 @@ import me.joxquin.notivas.ui.notas.detail.SimulationGroupDetailScreen
 import me.joxquin.notivas.ui.foros.ForosScreen
 import me.joxquin.notivas.ui.activity.RecentActivityScreen
 import me.joxquin.notivas.ui.dashboard.schedule.ScheduleScreen
+import me.joxquin.notivas.ui.libros.BookDetailScreen
+import me.joxquin.notivas.ui.libros.BooksScreen
+import me.joxquin.notivas.ui.libros.BookGraphScreen
+import me.joxquin.notivas.ui.libros.BookGraphViewModel
+import me.joxquin.notivas.ui.libros.NoteDetailScreen
+import me.joxquin.notivas.ui.libros.BooksViewModel
 import me.joxquin.notivas.ui.dashboard.draft.AssignmentDraftScreen
 import me.joxquin.notivas.ui.utilidades.archive.TaskHistoryArchiveScreen
 import me.joxquin.notivas.ui.foros.detail.ForoDetailScreen
@@ -244,6 +250,8 @@ fun MainAppShell(
 
     val dashboardViewModel = remember { DashboardViewModel(canvasRepository) }
     val notasViewModel = remember { NotasViewModel(canvasRepository) }
+    val booksViewModel = remember { BooksViewModel(me.joxquin.notivas.di.AppModule.booksRepository) }
+    val bookGraphViewModel = remember { BookGraphViewModel(me.joxquin.notivas.di.AppModule.booksRepository) }
     val forosViewModel = remember {
         me.joxquin.notivas.ui.foros.ForosViewModel(canvasRepository, copilotRepository, preferencesManager)
     }
@@ -592,6 +600,9 @@ fun MainAppShell(
                                             onOpenArchive = {
                                                 miuixNavigator.push(MiuixRoute.TaskHistoryArchive)
                                             },
+                                            onOpenBooks = {
+                                                miuixNavigator.push(MiuixRoute.Books)
+                                            },
                                             onOpenAssignmentDetail = { assignment ->
                                                 val courseName = notasViewModel.uiState.value.courses.find { it.id == assignment.courseId }?.name ?: "Curso"
                                                 val assignmentUi = me.joxquin.notivas.ui.dashboard.AssignmentUiModel(
@@ -778,6 +789,46 @@ fun MainAppShell(
                                 uriHandler.openUri(url)
                             } catch (_: Exception) {}
                         }
+                    )
+                }
+
+                entry<MiuixRoute.Books>(swipeDismiss = swipeBackDirection) {
+                    BooksScreen(
+                        viewModel = booksViewModel,
+                        themeStyle = AppThemeStyle.MIUIX,
+                        onBack = { handleMiuixBack() },
+                        onOpenBook = { bookId -> miuixNavigator.push(MiuixRoute.BookDetail(bookId)) }
+                    )
+                }
+
+                entry<MiuixRoute.BookDetail>(swipeDismiss = swipeBackDirection) { route: MiuixRoute.BookDetail ->
+                    BookDetailScreen(
+                        bookId = route.bookId,
+                        viewModel = booksViewModel,
+                        themeStyle = AppThemeStyle.MIUIX,
+                        onBack = { handleMiuixBack() },
+                        onOpenNote = { noteId -> miuixNavigator.push(MiuixRoute.NoteDetail(noteId)) },
+                        onOpenGraph = { bookId -> miuixNavigator.push(MiuixRoute.BookGraph(bookId)) }
+                    )
+                }
+
+                entry<MiuixRoute.NoteDetail>(swipeDismiss = swipeBackDirection) { route: MiuixRoute.NoteDetail ->
+                    NoteDetailScreen(
+                        noteId = route.noteId,
+                        viewModel = booksViewModel,
+                        themeStyle = AppThemeStyle.MIUIX,
+                        onBack = { handleMiuixBack() },
+                        onOpenNote = { id -> miuixNavigator.replace(MiuixRoute.NoteDetail(id)) }
+                    )
+                }
+
+                entry<MiuixRoute.BookGraph>(swipeDismiss = swipeBackDirection) { route: MiuixRoute.BookGraph ->
+                    BookGraphScreen(
+                        bookId = route.bookId,
+                        viewModel = bookGraphViewModel,
+                        themeStyle = AppThemeStyle.MIUIX,
+                        onBack = { handleMiuixBack() },
+                        onOpenNote = { noteId -> miuixNavigator.push(MiuixRoute.NoteDetail(noteId)) }
                     )
                 }
 
@@ -1360,6 +1411,9 @@ fun MainAppShell(
                                             onOpenArchive = {
                                                 materialNavigator.push(MiuixRoute.TaskHistoryArchive)
                                             },
+                                            onOpenBooks = {
+                                                materialNavigator.push(MiuixRoute.Books)
+                                            },
                                             onOpenAssignmentDetail = { assignment ->
                                                 val courseName = notasViewModel.uiState.value.courses.find { it.id == assignment.courseId }?.name ?: "Curso"
                                                 val assignmentUi = me.joxquin.notivas.ui.dashboard.AssignmentUiModel(
@@ -1518,6 +1572,46 @@ fun MainAppShell(
                                 uriHandler.openUri(url)
                             } catch (_: Exception) {}
                         }
+                    )
+                }
+
+                entry<MiuixRoute.Books>(swipeDismiss = materialSwipeBackDirection) {
+                    BooksScreen(
+                        viewModel = booksViewModel,
+                        themeStyle = AppThemeStyle.MATERIAL,
+                        onBack = { handleMaterialBack() },
+                        onOpenBook = { bookId -> materialNavigator.push(MiuixRoute.BookDetail(bookId)) }
+                    )
+                }
+
+                entry<MiuixRoute.BookDetail>(swipeDismiss = materialSwipeBackDirection) { route: MiuixRoute.BookDetail ->
+                    BookDetailScreen(
+                        bookId = route.bookId,
+                        viewModel = booksViewModel,
+                        themeStyle = AppThemeStyle.MATERIAL,
+                        onBack = { handleMaterialBack() },
+                        onOpenNote = { noteId -> materialNavigator.push(MiuixRoute.NoteDetail(noteId)) },
+                        onOpenGraph = { bookId -> materialNavigator.push(MiuixRoute.BookGraph(bookId)) }
+                    )
+                }
+
+                entry<MiuixRoute.NoteDetail>(swipeDismiss = materialSwipeBackDirection) { route: MiuixRoute.NoteDetail ->
+                    NoteDetailScreen(
+                        noteId = route.noteId,
+                        viewModel = booksViewModel,
+                        themeStyle = AppThemeStyle.MATERIAL,
+                        onBack = { handleMaterialBack() },
+                        onOpenNote = { id -> materialNavigator.replace(MiuixRoute.NoteDetail(id)) }
+                    )
+                }
+
+                entry<MiuixRoute.BookGraph>(swipeDismiss = materialSwipeBackDirection) { route: MiuixRoute.BookGraph ->
+                    BookGraphScreen(
+                        bookId = route.bookId,
+                        viewModel = bookGraphViewModel,
+                        themeStyle = AppThemeStyle.MATERIAL,
+                        onBack = { handleMaterialBack() },
+                        onOpenNote = { noteId -> materialNavigator.push(MiuixRoute.NoteDetail(noteId)) }
                     )
                 }
 

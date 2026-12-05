@@ -20,9 +20,13 @@ import me.joxquin.notivas.data.local.db.entities.SimulationGroupEntity
 import me.joxquin.notivas.data.local.db.entities.SimulationItemEntity
 
 import me.joxquin.notivas.data.local.db.dao.ActivityLogDao
+import me.joxquin.notivas.data.local.db.dao.BookDao
+import me.joxquin.notivas.data.local.db.dao.NoteDao
 import me.joxquin.notivas.data.local.db.dao.AssignmentDraftDao
 import me.joxquin.notivas.data.local.db.entities.ActivityLogEntity
 import me.joxquin.notivas.data.local.db.entities.AssignmentDraftEntity
+import me.joxquin.notivas.data.local.db.entities.BookEntity
+import me.joxquin.notivas.data.local.db.entities.NoteEntity
 
 @Database(
     entities = [
@@ -34,9 +38,11 @@ import me.joxquin.notivas.data.local.db.entities.AssignmentDraftEntity
         CopilotMessageEntity::class,
         SimulationGroupEntity::class,
         SimulationItemEntity::class,
-        PlannerItemEntity::class
+        PlannerItemEntity::class,
+        BookEntity::class,
+        NoteEntity::class
     ],
-    version = 7,
+    version = 9,
     exportSchema = true
 )
 @ColumnTypeConverters(RoomConverters::class)
@@ -49,6 +55,8 @@ abstract class NotivasDatabase : RoomDatabase() {
     abstract fun copilotChatDao(): CopilotChatDao
     abstract fun simulationDao(): SimulationDao
     abstract fun plannerDao(): PlannerDao
+    abstract fun bookDao(): BookDao
+    abstract fun noteDao(): NoteDao
 }
 
 @Suppress("NO_ACTUAL_FOR_EXPECT")

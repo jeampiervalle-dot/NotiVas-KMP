@@ -44,6 +44,7 @@ fun UtilidadesMiuixContent(
     onOpenForos: () -> Unit = {},
     onOpenForoDetail: ((me.joxquin.notivas.data.model.CanvasDiscussionTopic) -> Unit)? = null,
     onOpenArchive: () -> Unit = {},
+    onOpenBooks: () -> Unit = {},
     lazyListState: LazyListState,
     modifier: Modifier = Modifier
 ) {
@@ -120,6 +121,11 @@ fun UtilidadesMiuixContent(
                 // ─── CARD 4: Historial & Archivo de Tareas ──────────────
                 item {
                     ArchiveBentoCard(onClick = onOpenArchive)
+                }
+
+                // ─── CARD 5: Libros + notas (Obsidian) ───────────────
+                item {
+                    BooksBentoCard(onClick = onOpenBooks)
                 }
 
                 item {

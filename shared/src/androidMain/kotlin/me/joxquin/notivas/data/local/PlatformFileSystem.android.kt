@@ -31,4 +31,24 @@ actual object PlatformFileSystem {
             false
         }
     }
+
+    actual fun readBytes(filePath: String): ByteArray? {
+        return try {
+            val file = File(filePath)
+            if (file.exists() && file.isFile) file.readBytes() else null
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    actual fun writeBytes(filePath: String, content: ByteArray): Boolean {
+        return try {
+            val file = File(filePath)
+            file.parentFile?.mkdirs()
+            file.writeBytes(content)
+            true
+        } catch (_: Exception) {
+            false
+        }
+    }
 }

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- PDFs copiados a almacenamiento propio de la app (FileStorageProvider: filesDir/notivas_data) -->
+    <files-path name="notivas_data" path="notivas_data/" />
+    <root-path name="root" path="" />
+</paths>

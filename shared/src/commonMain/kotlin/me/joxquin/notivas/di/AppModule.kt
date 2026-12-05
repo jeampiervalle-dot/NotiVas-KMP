@@ -11,6 +11,7 @@ import me.joxquin.notivas.data.remote.OpenRouterApiService
 import me.joxquin.notivas.data.repository.CanvasRepository
 import me.joxquin.notivas.data.repository.CopilotChatRepository
 import me.joxquin.notivas.data.repository.CopilotRepository
+import me.joxquin.notivas.data.repository.BooksRepository
 import me.joxquin.notivas.data.repository.SimulationRepository
 import me.joxquin.notivas.domain.usecase.CalculateWhatIfGradeUseCase
 import me.joxquin.notivas.domain.usecase.GetUrgentAssignmentsUseCase
@@ -29,6 +30,8 @@ object AppModule {
     val copilotChatDao by lazy { database.copilotChatDao() }
     val simulationDao by lazy { database.simulationDao() }
     val plannerDao by lazy { database.plannerDao() }
+    val bookDao by lazy { database.bookDao() }
+    val noteDao by lazy { database.noteDao() }
     
     val canvasApiService: CanvasApiService by lazy { CanvasApiService(httpClient) }
     val openRouterApiService: OpenRouterApiService by lazy { OpenRouterApiService(httpClient) }
@@ -43,6 +46,10 @@ object AppModule {
     
     val copilotChatRepository: CopilotChatRepository by lazy {
         CopilotChatRepository(localStore)
+    }
+
+    val booksRepository: BooksRepository by lazy {
+        BooksRepository(bookDao, noteDao)
     }
 
     val simulationRepository: SimulationRepository by lazy {

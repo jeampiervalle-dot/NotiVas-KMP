@@ -1,4 +1,5 @@
 package me.joxquin.notivas.ui.utilidades.material
+import androidx.compose.material.icons.filled.LibraryBooks
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
@@ -67,6 +68,7 @@ fun UtilidadesMaterialContent(
     onOpenForos: () -> Unit = {},
     onOpenForoDetail: ((me.joxquin.notivas.data.model.CanvasDiscussionTopic) -> Unit)? = null,
     onOpenArchive: () -> Unit = {},
+    onOpenBooks: () -> Unit = {},
     onOpenCatalogImport: () -> Unit = {},
     onImportJsonClick: () -> Unit = {},
     onExportJsonClick: () -> Unit = {},
@@ -307,6 +309,40 @@ fun UtilidadesMaterialContent(
                     onClick = onOpenArchive,
                     modifier = Modifier.padding(horizontal = 16.dp)
                 )
+            }
+
+            // ─── CARD 4: Libros + notas (Obsidian) ─────────────────────────
+            item {
+                androidx.compose.material3.Card(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                    colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+                    onClick = onOpenBooks
+                ) {
+                    androidx.compose.foundation.layout.Row(
+                        modifier = Modifier.fillMaxWidth().padding(16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        androidx.compose.material3.Icon(
+                            imageVector = androidx.compose.material.icons.Icons.Default.LibraryBooks,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                        androidx.compose.foundation.layout.Column {
+                            androidx.compose.material3.Text(
+                                text = stringResource(Res.string.books_title),
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            androidx.compose.material3.Text(
+                                text = stringResource(Res.string.books_utilidades_subtitle),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
             }
 
             item {

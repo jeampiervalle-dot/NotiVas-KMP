@@ -51,7 +51,7 @@ class InMemoryLocalStoreTest {
     }
 
     @Test
-    fun clearingStorageRemovesActivityAndAcademicDataBeforeReturning() = withStore { database, store ->
+    fun clearingStorageRemovesCanvasDataButKeepsLocalBooks() = withStore { database, store ->
         database.courseDao().upsert(CourseEntity(id = 10, name = "Previous account course"))
         database.assignmentDao().upsert(AssignmentEntity(id = 1, courseId = 10, name = "Assignment"))
         database.assignmentDraftDao().upsert(draft(1))
@@ -62,6 +62,18 @@ class InMemoryLocalStoreTest {
                 description = "Private activity from the previous session"
             )
         )
+        database.bookDao().upsert(me.joxquin.notivas.data.local.db.entities.BookEntity(id = "book-1", title = "Libro local", createdAt = 1L))
+        database.noteDao().upsert(
+            me.joxquin.notivas.data.local.db.entities.NoteEntity(
+                id = "note-1",
+                bookId = "book-1",
+                title = "Nota local",
+                content = "contenido",
+                pdfPath = "books_pdfs/note-1.pdf",
+                pdfName = "nota.pdf",
+                updatedAt = 1L
+            )
+        )
 
         store.clearDiskStorage()
 
@@ -69,6 +81,12 @@ class InMemoryLocalStoreTest {
         assertTrue(database.courseDao().getAll().isEmpty())
         assertTrue(database.assignmentDao().getAll().isEmpty())
         assertNull(database.assignmentDraftDao().getByAssignmentId(1))
+
+        val book = database.bookDao().getById("book-1")
+        val notes = database.noteDao().getByBook("book-1")
+        assertEquals("book-1", book?.id)
+        assertEquals(listOf("note-1"), notes.map { it.id })
+        assertEquals("books_pdfs/note-1.pdf", notes.first().pdfPath)
     }
 
     @Test
