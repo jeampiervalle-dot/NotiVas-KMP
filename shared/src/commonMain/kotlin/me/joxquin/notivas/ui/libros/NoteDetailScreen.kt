@@ -501,7 +501,7 @@ private fun HierarchySection(
                         MiuixText(text = parent.title, color = MiuixTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = androidx.compose.ui.Modifier.weight(1f).padding(end = 8.dp))
                         // tap abre padre
                         top.yukonga.miuix.kmp.basic.TextButton(text = openParent, onClick = { onOpenNote(parent.id) })
-                        top.yukonga.miuix.kmp.basic.TextButton(text = unlinkLabel, onClick = { onUnlink(parent) }, colors = top.yukonga.miuix.kmp.basic.ButtonDefaults.textButtonColors(color = MiuixTheme.colorScheme.errorContainer, textColor = MiuixTheme.colorScheme.onErrorContainer))
+                        top.yukonga.miuix.kmp.basic.TextButton(text = unlinkLabel, onClick = { onUnlink(note) }, colors = top.yukonga.miuix.kmp.basic.ButtonDefaults.textButtonColors(color = MiuixTheme.colorScheme.errorContainer, textColor = MiuixTheme.colorScheme.onErrorContainer))
                     }
                 }
                 MiuixText(text = linkedTitle, style = MaterialTheme.typography.labelLarge, color = MiuixTheme.colorScheme.onSurface)
@@ -526,7 +526,7 @@ private fun HierarchySection(
                     androidx.compose.foundation.layout.Row(modifier = androidx.compose.ui.Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                         Text(text = parent.title, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = androidx.compose.ui.Modifier.weight(1f))
                         androidx.compose.material3.TextButton(onClick = { onOpenNote(parent.id) }) { Text(openParent) }
-                        androidx.compose.material3.TextButton(onClick = { onUnlink(parent) }, colors = androidx.compose.material3.ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onErrorContainer, containerColor = MaterialTheme.colorScheme.errorContainer)) { Text(unlinkLabel) }
+                        androidx.compose.material3.TextButton(onClick = { onUnlink(note) }, colors = androidx.compose.material3.ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onErrorContainer, containerColor = MaterialTheme.colorScheme.errorContainer)) { Text(unlinkLabel) }
                     }
                 }
                 Text(text = linkedTitle, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurface)

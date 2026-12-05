@@ -295,4 +295,34 @@ class BookGraphTest {
         val g = buildGraph(book, notes)
         assertTrue(g.edges.any { it.type == BookGraphEdgeType.MENTION && it.from == noteNodeId("a") && it.to == noteNodeId("b") })
     }
+
+    @Test
+    fun ancestorsOfReturnsParentChain() {
+        val notes = listOf(
+            pn("a", "A"),
+            pn("b", "B", parentNoteId = "a"),
+            pn("c", "C", parentNoteId = "b")
+        )
+        assertEquals(emptySet(), ancestorsOf(notes, "a"))
+        assertEquals(setOf("a"), ancestorsOf(notes, "b"))
+        assertEquals(setOf("a", "b"), ancestorsOf(notes, "c"))
+    }
+
+    @Test
+    fun pickerBlocksAncestorsButAllowsMovingDescendantUnderRoot() {
+        val notes = listOf(
+            pn("a", "A"),
+            pn("b", "B", parentNoteId = "a"),
+            pn("c", "C", parentNoteId = "b")
+        )
+        // Abriendo C, no se puede elegir a A ni B como hijos (ciclo).
+        val blockedFromC = ancestorsOf(notes, "c") + "c"
+        assertTrue("a" in blockedFromC)
+        assertTrue("b" in blockedFromC)
+
+        // Abriendo A, C sí puede elegirse como hija directa (mover nieta bajo la raíz).
+        val blockedFromA = ancestorsOf(notes, "a") + "a"
+        assertFalse("c" in blockedFromA)
+        assertFalse(wouldCreateCycle(notes, "c", "a"))
+    }
 }

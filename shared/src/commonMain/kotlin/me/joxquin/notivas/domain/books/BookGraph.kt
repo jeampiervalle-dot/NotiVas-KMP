@@ -261,6 +261,20 @@ fun descendantsOf(notes: List<Note>, noteId: String): Set<String> {
     return result
 }
 
+/**
+ * Ancestros de [noteId] (padre, abuelo...). Sirve para el selector de enlaces: elegir un
+ * ancestro como nuevo padre de la nota abierta crearía un ciclo.
+ */
+fun ancestorsOf(notes: List<Note>, noteId: String): Set<String> {
+    val byId = notes.associateBy { it.id }
+    val result = LinkedHashSet<String>()
+    var current = byId[noteId]?.parentNoteId
+    while (current != null && result.add(current)) {
+        current = byId[current]?.parentNoteId
+    }
+    return result
+}
+
 /** ¿Poner [candidateParentId] como padre de [noteId] crearía un ciclo? self-parent o padre entre descendientes. */
 fun wouldCreateCycle(notes: List<Note>, noteId: String, candidateParentId: String): Boolean {
     if (candidateParentId == noteId) return true

@@ -17,7 +17,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import me.joxquin.notivas.data.local.AppThemeStyle
 import me.joxquin.notivas.data.model.Note
-import me.joxquin.notivas.domain.books.descendantsOf
+import me.joxquin.notivas.domain.books.ancestorsOf
 import me.joxquin.notivas.shared.resources.Res
 import me.joxquin.notivas.shared.resources.cancel
 import me.joxquin.notivas.shared.resources.note_link_none
@@ -40,7 +40,9 @@ import top.yukonga.miuix.kmp.window.WindowBottomSheet
 
 /**
  * Selector de nota para ENLAZAR (jerarquía padre-hijo). Mismo libro.
- * Oculta: la propia nota, sus descendientes (prohíbe ciclos). (Quien ya tiene padre se puede elegir: se mueve con confirmación.)
+ * Oculta la propia nota y sus ancestros: la elegida pasa a ser hija de la nota abierta, así que
+ * un ancestro crearía un ciclo. Las descendientes sí se ofrecen (mover una nieta a hija directa).
+ * (Quien ya tiene padre se puede elegir: se mueve con confirmación.)
  */
 @Composable
 fun LinkPickerSheet(
@@ -119,4 +121,4 @@ fun LinkPickerSheet(
 
 @Composable
 private fun rememberBlocked(currentNoteId: String, notes: List<Note>): Set<String> =
-    androidx.compose.runtime.remember(currentNoteId, notes) { descendantsOf(notes, currentNoteId) }
+    androidx.compose.runtime.remember(currentNoteId, notes) { ancestorsOf(notes, currentNoteId) }
