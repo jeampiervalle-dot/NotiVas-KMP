@@ -1059,6 +1059,7 @@
     <string name="books_backup_uploaded_partial">Backup uploaded, but the readable ZIP could not be created.</string>
     <string name="books_backup_restoring">Restoring backup...</string>
     <string name="books_backup_restored">Backup restored as &quot;%1$s&quot;.</string>
+    <string name="books_backup_restored_partial">Backup restored as &quot;%1$s&quot;, but some attached PDFs could not be recovered.</string>
     <string name="books_backup_failed">Could not complete the backup. Check your connection and try again.</string>
     <string name="books_backup_empty">No backups found in Google Drive.</string>
     <string name="books_backup_restore_action">Restore</string>

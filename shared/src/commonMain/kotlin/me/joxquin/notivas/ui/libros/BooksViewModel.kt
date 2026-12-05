@@ -327,13 +327,17 @@ class BooksViewModel(
                 }
                 val bytes = drive.downloadFileBytes(fileId)
                 val backup = bytes?.decodeToString()?.let { BookBackupJson.decode(it) }
-                val book = backup?.let { repository.importBook(it) }
-                if (book == null) {
+                val result = backup?.let { repository.importBook(it) }
+                if (result == null) {
                     _driveBackup.value = _driveBackup.value.copy(phase = DriveBackupPhase.Failed)
                 } else {
                     _driveBackup.value = _driveBackup.value.copy(
-                        phase = DriveBackupPhase.Restored,
-                        restoredBookTitle = book.title
+                        phase = if (result.missingAttachments > 0) {
+                            DriveBackupPhase.RestoredPartial
+                        } else {
+                            DriveBackupPhase.Restored
+                        },
+                        restoredBookTitle = result.book.title
                     )
                 }
             } catch (e: CancellationException) {
@@ -389,6 +393,7 @@ enum class DriveBackupPhase {
     Uploaded,
     UploadedPartial,
     Restored,
+    RestoredPartial,
     NotConnected,
     Failed
 }

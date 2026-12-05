@@ -80,6 +80,11 @@ class GoogleDriveApiService(
             if (!currentToken.isNullOrBlank()) return currentToken
         }
 
+        // Si el usuario desvinculó Drive, no se reautentica en silencio con la cuenta cacheada
+        // del dispositivo: eso restauraría el enlace que acaba de quitar.
+        val preferences = preferencesManager
+        if (preferences != null && !preferences.isGoogleDriveConnected()) return null
+
         // 1. Intentar con tokenRefresher de plataforma (Android GoogleSignIn / SecureTokenVault)
         val refreshedPlatform = tokenRefresher?.invoke()
         if (!refreshedPlatform.isNullOrBlank()) {
@@ -742,12 +747,8 @@ class GoogleDriveApiService(
         accessToken: String? = null
     ): List<GoogleDriveFile> {
         var token = getValidAccessToken(accessToken) ?: return emptyList()
-        val query = buildString {
-            append("'$parentId' in parents and trashed = false")
-            if (!nameSuffix.isNullOrBlank()) {
-                append(" and name contains '${escapeDriveQuery(nameSuffix)}'")
-            }
-        }
+        // Drive solo soporta `name contains` como prefijo, así que el sufijo se filtra en local.
+        val query = filesInFolderQuery(parentId)
         val out = mutableListOf<GoogleDriveFile>()
         var pageToken: String? = null
         var page = 0
@@ -767,7 +768,7 @@ class GoogleDriveApiService(
                     page = 0
                     continue
                 }
-                if (response.status.value !in 200..299) return out
+                if (response.status.value !in 200..299) return filterBySuffix(out, nameSuffix)
                 val body: GoogleDriveFileListResponse = response.body()
                 out += body.files.filter { it.id.isNotBlank() }
                 pageToken = body.nextPageToken
@@ -776,10 +777,10 @@ class GoogleDriveApiService(
                 throw e
             } catch (e: Throwable) {
                 e.printStackTrace()
-                return out
+                return filterBySuffix(out, nameSuffix)
             }
         }
-        return out
+        return filterBySuffix(out, nameSuffix)
     }
 
     /** Descarga los bytes crudos de un archivo de Drive. */
@@ -830,3 +831,16 @@ class GoogleDriveApiService(
     private fun escapeDriveQuery(value: String): String =
         value.replace("\\", "\\\\").replace("'", "\\'")
 }
+
+/** Query de Drive para todo el contenido de una carpeta. */
+internal fun filesInFolderQuery(parentId: String): String {
+    val escaped = parentId.replace("\\", "\\\\").replace("'", "\\'")
+    return "'$escaped' in parents and trashed = false"
+}
+
+/**
+ * Filtra por sufijo de nombre en local. Drive no tiene operador de sufijo: `name contains`
+ * solo coincide con el principio del nombre, así que se pagina la carpeta completa.
+ */
+internal fun filterBySuffix(files: List<GoogleDriveFile>, nameSuffix: String?): List<GoogleDriveFile> =
+    if (nameSuffix.isNullOrBlank()) files else files.filter { it.name.endsWith(nameSuffix) }

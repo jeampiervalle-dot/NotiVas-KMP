@@ -205,9 +205,10 @@ class BooksRepository(
     /**
      * Importa un [BookBackup] como un libro NUEVO (ids nuevos) y remapea la jerarquía.
      * Si algo falla, borra el libro a medias y devuelve null.
+     * [BookImportResult.missingAttachments] cuenta los PDFs que no se pudieron decodificar o escribir.
      */
     @OptIn(ExperimentalEncodingApi::class)
-    suspend fun importBook(backup: BookBackup): Book? = withContext(AppDispatchers.IO) {
+    suspend fun importBook(backup: BookBackup): BookImportResult? = withContext(AppDispatchers.IO) {
         val title = backup.bookTitle.trim().ifBlank { return@withContext null }
         val book = Book(
             id = newId(),
@@ -238,6 +239,7 @@ class BooksRepository(
                 return true
             }
             // 2. Insertar notas.
+            var missingAttachments = 0
             for (n in backup.notes) {
                 val newNoteId = idMap[n.sourceId] ?: continue
                 val parentId = n.parentSourceId
@@ -249,12 +251,12 @@ class BooksRepository(
                 val base64 = n.pdfBase64
                 if (!base64.isNullOrBlank() && !n.pdfName.isNullOrBlank()) {
                     val bytes = try { Base64.Default.decode(base64) } catch (_: Throwable) { null }
-                    if (bytes != null && bytes.isNotEmpty()) {
-                        val target = pdfFilePath(newNoteId)
-                        if (PlatformFileSystem.writeBytes(target, bytes)) {
-                            pdfPath = target
-                            pdfName = n.pdfName
-                        }
+                    val target = pdfFilePath(newNoteId)
+                    if (bytes != null && bytes.isNotEmpty() && PlatformFileSystem.writeBytes(target, bytes)) {
+                        pdfPath = target
+                        pdfName = n.pdfName
+                    } else {
+                        missingAttachments++
                     }
                 }
                 val note = Note(
@@ -269,7 +271,7 @@ class BooksRepository(
                 )
                 noteDao.upsert(NoteEntity.fromDomain(note))
             }
-            book
+            BookImportResult(book = book, missingAttachments = missingAttachments)
         } catch (e: CancellationException) {
             try { deleteBook(book.id) } catch (_: Throwable) { /* best-effort */ }
             throw e
@@ -298,3 +300,9 @@ class BooksRepository(
         }
     }
 }
+
+/** Resultado de importar un respaldo. */
+data class BookImportResult(
+    val book: Book,
+    val missingAttachments: Int
+)

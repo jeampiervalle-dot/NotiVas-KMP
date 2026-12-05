@@ -46,6 +46,8 @@ actual class SecureTokenVault actual constructor(private val preferencesManager:
 
     actual suspend fun refreshGoogleDriveAccessToken(): String? = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
         try {
+            // Desvinculado: no volver a enlazar en silencio con la cuenta cacheada del dispositivo.
+            if (!preferencesManager.isGoogleDriveConnected()) return@withContext null
             val app = try {
                 Class.forName("android.app.ActivityThread")
                     .getMethod("currentApplication")

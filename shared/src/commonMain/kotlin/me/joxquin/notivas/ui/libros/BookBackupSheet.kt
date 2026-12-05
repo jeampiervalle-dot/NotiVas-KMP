@@ -50,6 +50,7 @@ import me.joxquin.notivas.shared.resources.books_backup_restore_confirm_action
 import me.joxquin.notivas.shared.resources.books_backup_restore_confirm_message
 import me.joxquin.notivas.shared.resources.books_backup_restore_confirm_title
 import me.joxquin.notivas.shared.resources.books_backup_restored
+import me.joxquin.notivas.shared.resources.books_backup_restored_partial
 import me.joxquin.notivas.shared.resources.books_backup_restoring
 import me.joxquin.notivas.shared.resources.books_backup_section_book
 import me.joxquin.notivas.shared.resources.books_backup_section_restore
@@ -412,6 +413,10 @@ private fun driveStatusText(state: DriveBackupState): String? = when (state.phas
     DriveBackupPhase.UploadedPartial -> stringResource(Res.string.books_backup_uploaded_partial)
     DriveBackupPhase.Restored -> stringResource(
         Res.string.books_backup_restored,
+        state.restoredBookTitle.orEmpty()
+    )
+    DriveBackupPhase.RestoredPartial -> stringResource(
+        Res.string.books_backup_restored_partial,
         state.restoredBookTitle.orEmpty()
     )
     DriveBackupPhase.NotConnected -> stringResource(Res.string.books_backup_not_connected)

@@ -1059,6 +1059,7 @@
     <string name="books_backup_uploaded_partial">Respaldo subido, pero no se pudo crear el ZIP legible.</string>
     <string name="books_backup_restoring">Restaurando respaldo...</string>
     <string name="books_backup_restored">Respaldo restaurado como &quot;%1$s&quot;.</string>
+    <string name="books_backup_restored_partial">Respaldo restaurado como &quot;%1$s&quot;, pero algunos PDFs adjuntos no se pudieron recuperar.</string>
     <string name="books_backup_failed">No se pudo completar el respaldo. Revisa tu conexión e inténtalo de nuevo.</string>
     <string name="books_backup_empty">No hay respaldos en Google Drive.</string>
     <string name="books_backup_restore_action">Restaurar</string>
