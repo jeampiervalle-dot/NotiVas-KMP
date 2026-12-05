@@ -480,7 +480,17 @@ class InMemoryLocalStore(
     }
 
     suspend fun clearDiskStorage() {
-        database.clearAllTables()
+        // Cierra sesión de Canvas: limpia datos descargados/vinculados a la cuenta.
+        // Los libros y notas son contenido local del usuario y no deben borrarse aquí.
+        database.courseDao().deleteAll()
+        database.assignmentDao().deleteAll()
+        database.assignmentDraftDao().deleteAll()
+        database.activityLogDao().deleteAll()
+        database.copilotChatDao().deleteAllSessions()
+        database.copilotChatDao().deleteAllMessages()
+        database.simulationDao().deleteAllGroups()
+        database.simulationDao().deleteAllItems()
+        database.plannerDao().deleteAll()
         clearUserProfile()
     }
 }
