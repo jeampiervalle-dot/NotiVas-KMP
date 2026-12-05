@@ -1,11 +1,11 @@
 package me.joxquin.notivas.util
 
 /**
- * Fase 1 del visor PDF: abrir el PDF copiado en almacenamiento propio con la app externa del sistema.
- * Android primero; iOS/Desktop/wasmJs implementación mínima o marcada como pendiente.
- * Fase 2 (visor propio PdfRenderer/PDFKit) fuera de alcance.
+ * Abre un PDF con una aplicación externa del sistema.
+ *
+ * [path] es una ruta de almacenamiento interno de la app (devuelta por PlatformFileSystem),
+ * NO una URI de picker temporal. Devuelve true si se pudo lanzar la apertura.
  */
 expect object PlatformPdfOpener {
-    /** @return true si se pudo iniciar la apertura; false si no hay visor o plataforma pendiente. */
-    fun openPdf(path: String): Boolean
+    suspend fun openPdf(path: String): Boolean
 }

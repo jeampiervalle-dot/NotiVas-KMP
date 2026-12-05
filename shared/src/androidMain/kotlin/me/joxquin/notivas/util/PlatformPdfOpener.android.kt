@@ -1,29 +1,30 @@
 package me.joxquin.notivas.util
 
-import android.app.Application
 import android.content.Context
 import android.content.Intent
 import androidx.core.content.FileProvider
+import kotlinx.coroutines.withContext
 import java.io.File
+import java.lang.ref.WeakReference
 
 actual object PlatformPdfOpener {
 
-    private fun getContext(): Context? {
-        return try {
-            val activityThreadClass = Class.forName("android.app.ActivityThread")
-            val currentAppMethod = activityThreadClass.getMethod("currentApplication")
-            val app = currentAppMethod.invoke(null) as? Application
-            app?.applicationContext
-        } catch (_: Throwable) {
-            null
-        }
+    private var contextRef: WeakReference<Context>? = null
+
+    fun init(context: Context) {
+        contextRef = WeakReference(context.applicationContext)
     }
 
-    actual fun openPdf(path: String): Boolean {
-        val context = getContext() ?: return false
-        return try {
+    private fun contextOrThrow(): Context {
+        return contextRef?.get()
+            ?: error("PlatformPdfOpener no inicializado. Llama a PlatformPdfOpener.init(context) en Application/Activity.")
+    }
+
+    actual suspend fun openPdf(path: String): Boolean = withContext(AppDispatchers.IO) {
+        runCatching {
+            val context = contextOrThrow()
             val file = File(path)
-            if (!file.exists()) return false
+            if (!file.exists()) return@runCatching false
             val authority = context.packageName + ".fileprovider"
             val uri = FileProvider.getUriForFile(context, authority, file)
             val intent = Intent(Intent.ACTION_VIEW).apply {
@@ -33,8 +34,6 @@ actual object PlatformPdfOpener {
             }
             context.startActivity(intent)
             true
-        } catch (_: Throwable) {
-            false
-        }
+        }.getOrDefault(false)
     }
 }

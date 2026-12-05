@@ -1,15 +1,17 @@
 package me.joxquin.notivas.data.local
 
 import kotlinx.cinterop.ExperimentalForeignApi
+import kotlinx.cinterop.addressOf
+import kotlinx.cinterop.usePinned
+import kotlinx.coroutines.withContext
+import me.joxquin.notivas.util.AppDispatchers
 import platform.Foundation.NSData
 import platform.Foundation.NSFileManager
 import platform.Foundation.NSString
 import platform.Foundation.NSUTF8StringEncoding
 import platform.Foundation.create
-import platform.Foundation.dataWithContentsOfFile
-import kotlinx.cinterop.usePinned
-import kotlinx.cinterop.addressOf
 import platform.Foundation.dataUsingEncoding
+import platform.Foundation.dataWithContentsOfFile
 import platform.Foundation.writeToFile
 
 @OptIn(ExperimentalForeignApi::class, kotlinx.cinterop.BetaInteropApi::class)
@@ -35,8 +37,8 @@ actual object PlatformFileSystem {
         }
     }
 
-    actual fun deleteFile(filePath: String): Boolean {
-        return try {
+    actual suspend fun deleteFile(filePath: String): Boolean = withContext(AppDispatchers.IO) {
+        try {
             val fileManager = NSFileManager.defaultManager
             if (fileManager.fileExistsAtPath(filePath)) {
                 fileManager.removeItemAtPath(filePath, null)
@@ -48,13 +50,13 @@ actual object PlatformFileSystem {
         }
     }
 
-    actual fun readBytes(filePath: String): ByteArray? {
-        return try {
+    actual suspend fun readBytes(filePath: String): ByteArray? = withContext(AppDispatchers.IO) {
+        try {
             val fileManager = NSFileManager.defaultManager
-            if (!fileManager.fileExistsAtPath(filePath)) return null
-            val data = NSData.dataWithContentsOfFile(filePath) ?: return null
+            if (!fileManager.fileExistsAtPath(filePath)) return@withContext null
+            val data = NSData.dataWithContentsOfFile(filePath) ?: return@withContext null
             val length = data.length.toInt()
-            if (length == 0) return ByteArray(0)
+            if (length == 0) return@withContext ByteArray(0)
             val out = ByteArray(length)
             out.usePinned { pinned ->
                 platform.posix.memcpy(pinned.addressOf(0), data.bytes, data.length)
@@ -65,8 +67,8 @@ actual object PlatformFileSystem {
         }
     }
 
-    actual fun writeBytes(filePath: String, content: ByteArray): Boolean {
-        return try {
+    actual suspend fun writeBytes(filePath: String, content: ByteArray): Boolean = withContext(AppDispatchers.IO) {
+        try {
             val data = if (content.isEmpty()) {
                 NSData.create(bytes = null, length = 0u)
             } else {

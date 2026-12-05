@@ -1,6 +1,8 @@
 package me.joxquin.notivas.data.local
 
 import java.io.File
+import kotlinx.coroutines.withContext
+import me.joxquin.notivas.util.AppDispatchers
 
 actual object PlatformFileSystem {
     actual fun readString(filePath: String): String? {
@@ -23,8 +25,8 @@ actual object PlatformFileSystem {
         }
     }
 
-    actual fun deleteFile(filePath: String): Boolean {
-        return try {
+    actual suspend fun deleteFile(filePath: String): Boolean = withContext(AppDispatchers.IO) {
+        try {
             val file = File(filePath)
             if (file.exists()) file.delete() else true
         } catch (_: Exception) {
@@ -32,8 +34,8 @@ actual object PlatformFileSystem {
         }
     }
 
-    actual fun readBytes(filePath: String): ByteArray? {
-        return try {
+    actual suspend fun readBytes(filePath: String): ByteArray? = withContext(AppDispatchers.IO) {
+        try {
             val file = File(filePath)
             if (file.exists() && file.isFile) file.readBytes() else null
         } catch (_: Exception) {
@@ -41,8 +43,8 @@ actual object PlatformFileSystem {
         }
     }
 
-    actual fun writeBytes(filePath: String, content: ByteArray): Boolean {
-        return try {
+    actual suspend fun writeBytes(filePath: String, content: ByteArray): Boolean = withContext(AppDispatchers.IO) {
+        try {
             val file = File(filePath)
             file.parentFile?.mkdirs()
             file.writeBytes(content)

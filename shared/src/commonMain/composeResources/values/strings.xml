@@ -1044,6 +1044,15 @@
     <string name="books_cd_rename">Rename book</string>
     <string name="books_cd_delete">Delete book</string>
     <string name="books_cd_open_graph">Open graph</string>
+    <string name="books_export_json">Export JSON</string>
+    <string name="books_export_zip">Export ZIP</string>
+    <string name="books_export_all_zip">Export all (ZIP)</string>
+    <string name="books_import_file">Import book (JSON/ZIP)</string>
+    <string name="books_import_success">Book imported: %1$s</string>
+    <string name="books_import_error">Could not import the file.</string>
+    <string name="books_export_error">Could not export the book.</string>
+    <string name="books_importing">Importing...</string>
+    <string name="books_exporting">Exporting...</string>
     <string name="books_backup_title">Google Drive backup</string>
     <string name="books_backup_cd">Back up to Google Drive</string>
     <string name="books_backup_section_book">This book</string>
@@ -1059,7 +1068,6 @@
     <string name="books_backup_uploaded_partial">Backup uploaded, but the readable ZIP could not be created.</string>
     <string name="books_backup_restoring">Restoring backup...</string>
     <string name="books_backup_restored">Backup restored as &quot;%1$s&quot;.</string>
-    <string name="books_backup_restored_partial">Backup restored as &quot;%1$s&quot;, but some attached PDFs could not be recovered.</string>
     <string name="books_backup_failed">Could not complete the backup. Check your connection and try again.</string>
     <string name="books_backup_empty">No backups found in Google Drive.</string>
     <string name="books_backup_restore_action">Restore</string>
@@ -1088,6 +1096,9 @@
     <string name="pdf_open">Open PDF</string>
     <string name="pdf_remove">Remove PDF</string>
     <string name="pdf_attached">PDF attached</string>
+    <string name="pdf_attach_error">Could not attach the PDF.</string>
+    <string name="pdf_attach_too_large">The PDF is too large (max 25 MB).</string>
+    <string name="pdf_attaching">Attaching PDF...</string>
     <string name="pdf_cd_attach">Attach PDF</string>
     <string name="pdf_cd_open">Open attached PDF</string>
     <string name="pdf_cd_remove">Remove attached PDF</string>

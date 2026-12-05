@@ -6,18 +6,23 @@ import platform.Foundation.NSURL
 import platform.UIKit.UIApplication
 
 /**
- * iOS fase 1 mínima: intenta abrir el PDF con `UIApplication.openURL`.
- * Apertura robusta (UIDocumentInteractionController / QuickLook) marcada como pendiente.
+ * iOS: abre el PDF mediante la app por defecto del sistema.
+ * (Implementación mínima; se puede mejorar con UIDocumentInteractionController.)
  */
 @OptIn(ExperimentalForeignApi::class)
 actual object PlatformPdfOpener {
-    actual fun openPdf(path: String): Boolean {
-        return try {
-            if (!NSFileManager.defaultManager.fileExistsAtPath(path)) return false
+    actual suspend fun openPdf(path: String): Boolean {
+        return runCatching {
+            val exists = NSFileManager.defaultManager.fileExistsAtPath(path)
+            if (!exists) return@runCatching false
             val url = NSURL.fileURLWithPath(path)
-            UIApplication.sharedApplication.openURL(url)
-        } catch (_: Throwable) {
-            false
-        }
+            val app = UIApplication.sharedApplication
+            if (app.canOpenURL(url)) {
+                app.openURL(url)
+                true
+            } else {
+                false
+            }
+        }.getOrDefault(false)
     }
 }

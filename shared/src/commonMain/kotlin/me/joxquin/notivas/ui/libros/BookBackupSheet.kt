@@ -39,6 +39,7 @@ import me.joxquin.notivas.data.local.AppThemeStyle
 import me.joxquin.notivas.shared.resources.Res
 import me.joxquin.notivas.shared.resources.books_backup_action
 import me.joxquin.notivas.shared.resources.books_backup_connect
+import me.joxquin.notivas.shared.resources.books_import_file
 import me.joxquin.notivas.shared.resources.books_backup_connected
 import me.joxquin.notivas.shared.resources.books_backup_empty
 import me.joxquin.notivas.shared.resources.books_backup_failed
@@ -50,7 +51,6 @@ import me.joxquin.notivas.shared.resources.books_backup_restore_confirm_action
 import me.joxquin.notivas.shared.resources.books_backup_restore_confirm_message
 import me.joxquin.notivas.shared.resources.books_backup_restore_confirm_title
 import me.joxquin.notivas.shared.resources.books_backup_restored
-import me.joxquin.notivas.shared.resources.books_backup_restored_partial
 import me.joxquin.notivas.shared.resources.books_backup_restoring
 import me.joxquin.notivas.shared.resources.books_backup_section_book
 import me.joxquin.notivas.shared.resources.books_backup_section_restore
@@ -94,6 +94,7 @@ fun BookBackupSheet(
     themeStyle: AppThemeStyle,
     backdrop: LayerBackdrop?,
     onDismissRequest: () -> Unit,
+    onImportLocal: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     if (!show) return
@@ -203,6 +204,13 @@ fun BookBackupSheet(
                                     modifier = Modifier.fillMaxWidth(),
                                     colors = MiuixButtonDefaults.textButtonColorsPrimary()
                                 )
+                                if (onImportLocal != null) {
+                                    MiuixTextButton(
+                                        text = stringResource(Res.string.books_import_file),
+                                        onClick = onImportLocal,
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
+                                }
                             }
                             authError?.let { message ->
                                 MiuixText(
@@ -342,6 +350,16 @@ fun BookBackupSheet(
                         onConnect = { authLauncher.launchSignIn() }
                     )
                 }
+                if (!connected && onImportLocal != null) {
+                    item {
+                        androidx.compose.material3.OutlinedButton(
+                            onClick = onImportLocal,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(stringResource(Res.string.books_import_file))
+                        }
+                    }
+                }
 
                 if (connected && bookId != null) {
                     item {
@@ -413,10 +431,6 @@ private fun driveStatusText(state: DriveBackupState): String? = when (state.phas
     DriveBackupPhase.UploadedPartial -> stringResource(Res.string.books_backup_uploaded_partial)
     DriveBackupPhase.Restored -> stringResource(
         Res.string.books_backup_restored,
-        state.restoredBookTitle.orEmpty()
-    )
-    DriveBackupPhase.RestoredPartial -> stringResource(
-        Res.string.books_backup_restored_partial,
         state.restoredBookTitle.orEmpty()
     )
     DriveBackupPhase.NotConnected -> stringResource(Res.string.books_backup_not_connected)

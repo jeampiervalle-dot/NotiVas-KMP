@@ -82,10 +82,11 @@ class BookReadableExportTest {
     }
 
     @Test
-    fun emptyBookStillProducesValidZipWithReadme() {
+    fun emptyBookStillProducesValidZipWithReadmeAndBackupJson() {
         val entries = unzip(BookReadableExport.build(BookBackup(bookTitle = "Vacío")))
-        assertEquals(setOf("README.md"), entries.keys)
+        assertEquals(setOf("README.md", "libro.notivas.json"), entries.keys)
         assertTrue(entries.getValue("README.md").decodeToString().contains("Vacío"))
+        assertTrue(entries.getValue("libro.notivas.json").decodeToString().contains("Vacío"))
     }
 
     @Test

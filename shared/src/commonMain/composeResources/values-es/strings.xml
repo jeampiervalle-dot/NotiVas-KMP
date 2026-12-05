@@ -1044,6 +1044,15 @@
     <string name="books_cd_rename">Renombrar libro</string>
     <string name="books_cd_delete">Borrar libro</string>
     <string name="books_cd_open_graph">Abrir grafo</string>
+    <string name="books_export_json">Exportar JSON</string>
+    <string name="books_export_zip">Exportar ZIP</string>
+    <string name="books_export_all_zip">Exportar todo (ZIP)</string>
+    <string name="books_import_file">Importar libro (JSON/ZIP)</string>
+    <string name="books_import_success">Libro importado: %1$s</string>
+    <string name="books_import_error">No se pudo importar el archivo.</string>
+    <string name="books_export_error">No se pudo exportar el libro.</string>
+    <string name="books_importing">Importando...</string>
+    <string name="books_exporting">Exportando...</string>
     <string name="books_backup_title">Respaldo en Google Drive</string>
     <string name="books_backup_cd">Respaldar en Google Drive</string>
     <string name="books_backup_section_book">Este libro</string>
@@ -1059,7 +1068,6 @@
     <string name="books_backup_uploaded_partial">Respaldo subido, pero no se pudo crear el ZIP legible.</string>
     <string name="books_backup_restoring">Restaurando respaldo...</string>
     <string name="books_backup_restored">Respaldo restaurado como &quot;%1$s&quot;.</string>
-    <string name="books_backup_restored_partial">Respaldo restaurado como &quot;%1$s&quot;, pero algunos PDFs adjuntos no se pudieron recuperar.</string>
     <string name="books_backup_failed">No se pudo completar el respaldo. Revisa tu conexión e inténtalo de nuevo.</string>
     <string name="books_backup_empty">No hay respaldos en Google Drive.</string>
     <string name="books_backup_restore_action">Restaurar</string>
@@ -1088,6 +1096,9 @@
     <string name="pdf_open">Abrir PDF</string>
     <string name="pdf_remove">Quitar PDF</string>
     <string name="pdf_attached">PDF adjunto</string>
+    <string name="pdf_attach_error">No se pudo adjuntar el PDF.</string>
+    <string name="pdf_attach_too_large">El PDF es demasiado grande (máximo 25 MB).</string>
+    <string name="pdf_attaching">Adjuntando PDF...</string>
     <string name="pdf_cd_attach">Adjuntar PDF</string>
     <string name="pdf_cd_open">Abrir PDF adjunto</string>
     <string name="pdf_cd_remove">Quitar PDF adjunto</string>

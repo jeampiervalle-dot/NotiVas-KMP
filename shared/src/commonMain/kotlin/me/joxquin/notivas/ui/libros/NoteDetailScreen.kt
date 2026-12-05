@@ -43,6 +43,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import me.joxquin.notivas.data.local.AppThemeStyle
+import kotlinx.coroutines.launch
 import me.joxquin.notivas.data.model.Note
 import me.joxquin.notivas.shared.resources.Res
 import me.joxquin.notivas.shared.resources.back
@@ -67,7 +68,10 @@ import me.joxquin.notivas.shared.resources.note_link_label
 import me.joxquin.notivas.shared.resources.note_unlink_label
 import me.joxquin.notivas.shared.resources.note_title_label
 import me.joxquin.notivas.shared.resources.pdf_attach
+import me.joxquin.notivas.shared.resources.pdf_attach_error
+import me.joxquin.notivas.shared.resources.pdf_attach_too_large
 import me.joxquin.notivas.shared.resources.pdf_attached
+import me.joxquin.notivas.shared.resources.pdf_attaching
 import me.joxquin.notivas.shared.resources.pdf_open
 import me.joxquin.notivas.shared.resources.pdf_remove
 import me.joxquin.notivas.shared.resources.save
@@ -111,6 +115,7 @@ fun NoteDetailScreen(
 
     val selectedNote by viewModel.selectedNote.collectAsState()
     val allNotes by viewModel.notes.collectAsState()
+    val pdfOp by viewModel.pdfOp.collectAsState()
     LaunchedEffect(noteId) { viewModel.selectNote(noteId) }
 
     var lastValidNote by remember { mutableStateOf<Note?>(null) }
@@ -149,8 +154,9 @@ fun NoteDetailScreen(
     val noteLinkLabel = stringResource(Res.string.note_link_label)
     val noteUnlinkLabel = stringResource(Res.string.note_unlink_label)
 
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
     val onAttachPdf: () -> Unit = { pdfPicker.launchDocumentPicker(listOf("pdf")) }
-    val onOpenPdf: () -> Unit = { note?.pdfPath?.let { PlatformPdfOpener.openPdf(it) } }
+    val onOpenPdf: () -> Unit = { note?.pdfPath?.let { path -> scope.launch { PlatformPdfOpener.openPdf(path) } } }
     val onRemovePdf: () -> Unit = { viewModel.removePdf(noteId) }
 
     fun enterEdit() {
@@ -300,6 +306,8 @@ fun NoteDetailScreen(
                         PdfSection(
                             note = note,
                             themeStyle = themeStyle,
+                            isAttaching = pdfOp.isAttaching,
+                            error = pdfOp.error,
                             onAttach = onAttachPdf,
                             onOpen = onOpenPdf,
                             onRemove = onRemovePdf
@@ -389,6 +397,8 @@ fun NoteDetailScreen(
                 PdfSection(
                     note = note,
                     themeStyle = themeStyle,
+                    isAttaching = pdfOp.isAttaching,
+                    error = pdfOp.error,
                     onAttach = onAttachPdf,
                     onOpen = onOpenPdf,
                     onRemove = onRemovePdf
@@ -409,6 +419,8 @@ fun NoteDetailScreen(
 private fun PdfSection(
     note: Note?,
     themeStyle: AppThemeStyle,
+    isAttaching: Boolean,
+    error: PdfOpError?,
     onAttach: () -> Unit,
     onOpen: () -> Unit,
     onRemove: () -> Unit
@@ -418,6 +430,12 @@ private fun PdfSection(
     val openLabel = stringResource(Res.string.pdf_open)
     val removeLabel = stringResource(Res.string.pdf_remove)
     val attachedLabel = stringResource(Res.string.pdf_attached)
+    val attachingLabel = stringResource(Res.string.pdf_attaching)
+    val errorLabel = when (error) {
+        PdfOpError.TooLarge -> stringResource(Res.string.pdf_attach_too_large)
+        PdfOpError.AttachFailed -> stringResource(Res.string.pdf_attach_error)
+        null -> null
+    }
     val isMiuix = themeStyle == AppThemeStyle.MIUIX
 
     if (isMiuix) {
@@ -441,7 +459,15 @@ private fun PdfSection(
                         )
                     }
                 } else {
-                    MiuixTextButton(text = attachLabel, onClick = onAttach, colors = MiuixButtonDefaults.textButtonColorsPrimary())
+                    MiuixTextButton(
+                        text = if (isAttaching) attachingLabel else attachLabel,
+                        onClick = onAttach,
+                        enabled = !isAttaching,
+                        colors = MiuixButtonDefaults.textButtonColorsPrimary()
+                    )
+                    if (errorLabel != null) {
+                        MiuixText(text = errorLabel, color = MiuixTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                    }
                 }
             }
         }
@@ -460,7 +486,12 @@ private fun PdfSection(
                         ) { Text(removeLabel) }
                     }
                 } else {
-                    androidx.compose.material3.TextButton(onClick = onAttach) { Text(attachLabel) }
+                    androidx.compose.material3.TextButton(onClick = onAttach, enabled = !isAttaching) {
+                        Text(if (isAttaching) attachingLabel else attachLabel)
+                    }
+                    if (errorLabel != null) {
+                        Text(text = errorLabel, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                    }
                 }
             }
         }

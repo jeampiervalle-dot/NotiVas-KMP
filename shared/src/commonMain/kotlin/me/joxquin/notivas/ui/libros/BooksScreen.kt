@@ -19,6 +19,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CloudUpload
+import androidx.compose.material.icons.filled.UploadFile
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.LibraryBooks
@@ -38,6 +39,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import me.joxquin.notivas.util.SelectedDocument
+import me.joxquin.notivas.util.rememberDocumentPicker
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
@@ -48,6 +51,10 @@ import me.joxquin.notivas.data.model.Book
 import me.joxquin.notivas.shared.resources.Res
 import me.joxquin.notivas.shared.resources.back
 import me.joxquin.notivas.shared.resources.books_backup_cd
+import me.joxquin.notivas.shared.resources.books_import_file
+import me.joxquin.notivas.shared.resources.books_import_error
+import me.joxquin.notivas.shared.resources.books_import_success
+import me.joxquin.notivas.shared.resources.close
 import me.joxquin.notivas.shared.resources.books_cd_create
 import me.joxquin.notivas.shared.resources.books_cd_delete
 import me.joxquin.notivas.shared.resources.books_cd_rename
@@ -109,6 +116,36 @@ fun BooksScreen(
     var renameTarget by remember { mutableStateOf<Book?>(null) }
     var deleteTarget by remember { mutableStateOf<Book?>(null) }
     var isDeleted by remember { mutableStateOf(false) }
+    val fileTransfer by viewModel.fileTransfer.collectAsState()
+    val importFileLabel = stringResource(Res.string.books_import_file)
+    val importError = stringResource(Res.string.books_import_error)
+    val importSuccessTemplate = stringResource(Res.string.books_import_success)
+
+    val importPicker = rememberDocumentPicker { doc: SelectedDocument ->
+        val name = doc.name.lowercase()
+        when {
+            name.endsWith(".zip") -> viewModel.importBookFromZipBytes(doc.bytes, doc.name)
+            else -> viewModel.importBookFromJsonText(runCatching { doc.bytes.decodeToString() }.getOrDefault(""))
+        }
+    }
+
+    val transferMessage = when (fileTransfer.phase) {
+        FileTransferPhase.Success -> importSuccessTemplate.replace("%1\$s", fileTransfer.bookTitle.orEmpty())
+        FileTransferPhase.Error -> importError
+        else -> null
+    }
+    if (transferMessage != null) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { viewModel.clearFileTransfer() },
+            confirmButton = {
+                androidx.compose.material3.TextButton(onClick = { viewModel.clearFileTransfer() }) {
+                    Text(stringResource(Res.string.close))
+                }
+            },
+            title = { Text(if (fileTransfer.phase == FileTransferPhase.Error) stringResource(Res.string.books_import_error) else stringResource(Res.string.books_import_file)) },
+            text = { Text(transferMessage) }
+        )
+    }
 
     val createLabel = stringResource(Res.string.books_create)
     val renameLabel = stringResource(Res.string.books_rename)
@@ -120,7 +157,11 @@ fun BooksScreen(
         viewModel = viewModel,
         themeStyle = themeStyle,
         backdrop = backdrop,
-        onDismissRequest = { showBackupSheet = false }
+        onDismissRequest = { showBackupSheet = false },
+        onImportLocal = {
+            showBackupSheet = false
+            importPicker.launchDocumentPicker(listOf("json", "zip"))
+        }
     )
     EditorSheet(
         show = showCreateSheet,
